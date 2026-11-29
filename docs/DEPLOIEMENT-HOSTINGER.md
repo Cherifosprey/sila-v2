@@ -59,6 +59,7 @@ worker permanent, aucune écriture disque au runtime.
    | --- | --- |
    | `DATABASE_URL` | chaîne Neon de l'étape 1 (`?sslmode=require`) |
    | `SESSION_SECRET` | `openssl rand -base64 32` |
+   | `SILA_SESSION_SECRET` | `openssl rand -base64 32` (sessions flotte et portail) |
    | `INFOS_SECRET` | `openssl rand -base64 32` |
    | `NEXT_PUBLIC_APP_URL` | `https://ton-domaine.com` (sans slash final) |
    | `ADMIN_USER` | `admin` (optionnel) |
