@@ -97,7 +97,7 @@ export function ServicesRow() {
             href="/services/boutique"
             className="relative isolate flex h-24 w-[84px] flex-col items-center justify-end overflow-hidden rounded-2xl px-1 pb-2 text-center shadow-soft transition active:scale-95"
           >
-            <Image src="/images/total-logo-bois.jpg" alt="" fill sizes="84px" className="-z-10 object-cover" />
+            <Image src="/images/total-station.jpg" alt="" fill sizes="84px" className="-z-10 object-cover" />
             <span className="absolute inset-0 -z-10 bg-gradient-to-t from-deep/85 via-deep/20 to-transparent" aria-hidden />
             <span className="text-xs font-semibold leading-tight text-deep-foreground">Boutique Total</span>
           </Link>
