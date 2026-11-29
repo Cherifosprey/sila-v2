@@ -1,21 +1,20 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { Car, ChevronRight, Coffee, Droplets, Flame, Fuel, Sparkles } from 'lucide-react'
 import { PhotoHero } from '@/components/sila/services/service-parts'
 import { TotalEnergiesMark } from '@/components/sila/services/total-mark'
 
 const RAYONS = [
-  { icon: Droplets, name: 'Lubrifiants Quartz', desc: 'Huiles moteur et vidange', tone: 'bg-card text-primary', image: '/images/rayon-lubrifiants.png' },
-  { icon: Coffee, name: 'Café & snacks', desc: 'Boissons, en-cas, épicerie', tone: 'bg-card text-modere', image: '/images/rayon-cafe.png' },
-  { icon: Flame, name: 'Gaz domestique', desc: 'Bouteilles et recharges', tone: 'bg-card text-dense', image: '/images/rayon-gaz.png' },
-  { icon: Car, name: 'Accessoires auto', desc: 'Essuie-glaces, ampoules, liquides', tone: 'bg-card text-fluide', image: '/images/rayon-accessoires.png' },
-  { icon: Sparkles, name: 'Lavage', desc: 'Extérieur et intérieur', tone: 'bg-card text-primary', image: '/images/rayon-lavage.png' },
+  { icon: Droplets, name: 'Lubrifiants Quartz', desc: 'Huiles moteur et vidange', tone: 'text-primary' },
+  { icon: Coffee, name: 'Café & snacks', desc: 'Boissons, en-cas, épicerie', tone: 'text-modere' },
+  { icon: Flame, name: 'Gaz domestique', desc: 'Bouteilles et recharges', tone: 'text-dense' },
+  { icon: Car, name: 'Accessoires auto', desc: 'Essuie-glaces, ampoules, liquides', tone: 'text-fluide' },
+  { icon: Sparkles, name: 'Lavage', desc: 'Extérieur et intérieur', tone: 'text-primary' },
 ]
 
 export function TotalBoutiqueView() {
   return (
     <main className="flex flex-col gap-6 pb-32">
-      <PhotoHero image="/images/boutique-total.png" title="Boutique Total" subtitle="Tout pour la route, dans votre station">
+      <PhotoHero image="/images/station.webp" title="Boutique Total" subtitle="Tout pour la route, dans votre station">
         <div className="glass-dark flex items-center gap-3 rounded-2xl p-4">
           <TotalEnergiesMark />
           <p className="text-sm leading-snug text-deep-foreground/90">Produits et services disponibles dans les stations équipées d’une boutique.</p>
@@ -25,23 +24,17 @@ export function TotalBoutiqueView() {
       <section aria-labelledby="rayons" className="flex flex-col gap-3 px-4">
         <h2 id="rayons" className="text-lg font-bold">Rayons</h2>
         <ul className="grid grid-cols-2 gap-3">
-          {RAYONS.map(({ icon: Icon, name, desc, tone, image }, i) => (
+          {RAYONS.map(({ icon: Icon, name, desc, tone }, i) => (
             <li
               key={name}
               className={`rise flex flex-col overflow-hidden rounded-3xl bg-card shadow-soft ${i === RAYONS.length - 1 ? 'col-span-2' : ''}`}
               style={{ animationDelay: `${i * 30}ms` }}
             >
-              <span className={`relative block w-full ${i === RAYONS.length - 1 ? 'aspect-[2/1]' : 'aspect-[4/3]'}`}>
-                <Image
-                  src={image}
-                  alt=""
-                  fill
-                  sizes={i === RAYONS.length - 1 ? '(max-width: 768px) 100vw, 640px' : '(max-width: 768px) 50vw, 320px'}
-                  className="object-cover"
-                />
-                <span className={`absolute bottom-2 left-2 flex size-9 items-center justify-center rounded-xl shadow-soft ${tone}`}>
-                  <Icon className="size-4" aria-hidden />
-                </span>
+              <span
+                className={`flex w-full items-center justify-center bg-accent ${i === RAYONS.length - 1 ? 'aspect-[2/1]' : 'aspect-[4/3]'}`}
+                aria-hidden
+              >
+                <Icon className={`size-10 ${tone}`} />
               </span>
               <span className="flex flex-col gap-0.5 p-4 pt-3">
                 <span className="font-bold leading-tight">{name}</span>

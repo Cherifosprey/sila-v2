@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { UsersView } from '@/components/sila/admin/users-view'
-import { getEvenements } from '@/lib/admin-data'
-import { getTransactions, getUsersAdmin } from '@/lib/admin-extra'
+import { getEvenements } from '@/lib/server/admin-data'
+import { getTransactions, getUsersAdmin } from '@/lib/server/admin-extra'
 
 export const metadata: Metadata = { title: 'Utilisateurs' }
 

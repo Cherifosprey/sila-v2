@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { MonitoringView } from '@/components/sila/admin/monitoring-view'
-import { getMonitoring, getServices } from '@/lib/admin-extra'
+import { getMonitoring, getServices } from '@/lib/server/admin-extra'
 
 export const metadata: Metadata = { title: 'Monitoring' }
 

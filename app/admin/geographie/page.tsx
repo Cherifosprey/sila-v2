@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { GeographieView } from '@/components/sila/admin/geographie-view'
-import { getGeographie } from '@/lib/admin-extra'
+import { getGeographie } from '@/lib/server/admin-extra'
 
 export const metadata: Metadata = { title: 'Géographie' }
 

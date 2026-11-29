@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { ThemeProvider } from 'next-themes'
-import { DEMO_VEHICULES, type PlanId, type Vehicule } from '@/lib/sila-data'
+import type { PlanId, Vehicule } from '@/lib/sila-data'
 import {
   DEMO_DEMANDES_TRANSPORT,
   DEMO_TRANSPORTEURS,
@@ -33,14 +33,41 @@ function nouveauTransporteur(nom: string, profil: Profil): Transporteur {
   }
 }
 
-type JeBouge = { active: boolean; since?: string }
-
 export type Profil = {
   prenom: string
   nom: string
   telephone: string
   pays: string
   ville: string
+}
+
+export type Role = 'utilisateur' | 'admin'
+
+type JeBouge = { active: boolean; since?: string }
+
+type ReponseCompte = {
+  connecte: true
+  onboarded: boolean
+  utilisateur: {
+    id: string
+    nom: string
+    telephone: string
+    pays: string
+    ville: string
+    offre: 'standard' | 'ultime' | 'pro' | 'data'
+    role: Role
+  }
+  vehicules: {
+    id: string
+    categorie: string
+    marque: string
+    modele: string
+    annee: number | null
+    usage: string | null
+    couleur: string | null
+    immatriculation: string | null
+  }[]
+  entreprise: string | null
 }
 
 type Session = {
@@ -55,8 +82,11 @@ type Session = {
 }
 
 type SilaState = {
+  ready: boolean
+  connecte: boolean
+  role: Role
   entreprise: string | null
-  activerPro: (nom: string) => void
+  activerPro: (nom: string) => Promise<void>
   transporteurs: Transporteur[]
   monTransporteur: Transporteur | null
   modifierMonTransporteur: (patch: Partial<Omit<Transporteur, 'id'>>) => void
@@ -65,7 +95,6 @@ type SilaState = {
   envoyerMessage: (demandeId: string, auteur: 'client' | 'transporteur', texte: string) => void
   changerStatut: (demandeId: string, statut: DemandeStatut, tarif?: number) => void
   marquerLu: (demandeId: string, cote: 'client' | 'transporteur') => void
-  ready: boolean
   onboarded: boolean
   profil: Profil
   prenom: string
@@ -77,121 +106,264 @@ type SilaState = {
   setActiveVehiculeId: (id: string) => void
   jeBouge: JeBouge
   setJeBouge: (j: JeBouge) => void
-  completeOnboarding: (data: { profil: Profil; plan: PlanId; vehicules: Vehicule[]; entreprise?: string | null }) => void
+  demanderCode: (
+    telephone: string,
+    mode: 'connexion' | 'inscription',
+  ) => Promise<{ ok: boolean; erreur?: string; codeSimule?: string }>
+  seConnecter: (
+    telephone: string,
+    code: string,
+    mode?: 'connexion' | 'inscription',
+    motDePasse?: string,
+  ) => Promise<{ ok: boolean; erreur?: string; motDePasseRequis?: boolean; demo?: boolean }>
+  completeOnboarding: (data: {
+    profil: Profil
+    plan: PlanId
+    vehicules: Vehicule[]
+    entreprise?: string | null
+  }) => Promise<boolean>
   resetOnboarding: () => void
-  compteExiste: (telephone: string) => boolean
-  seConnecter: (telephone: string) => boolean
 }
 
-const STORAGE_KEY = 'sila-session'
+const PROFIL_VIDE: Profil = { prenom: '', nom: '', telephone: '', pays: 'Guinée', ville: 'Conakry' }
 
 const DEFAULT_SESSION: Session = {
   onboarded: false,
-  profil: { prenom: 'Mohamed', nom: 'Camara', telephone: '6XX XX XX XX', pays: 'Guinée', ville: 'Conakry' },
-  plan: 'ultime',
-  vehicules: DEMO_VEHICULES,
-  activeVehiculeId: DEMO_VEHICULES[0].id,
+  profil: PROFIL_VIDE,
+  plan: 'standard',
+  vehicules: [],
+  activeVehiculeId: '',
   entreprise: null,
   monTransporteur: null,
   demandesTransport: DEMO_DEMANDES_TRANSPORT,
 }
 
-const STORAGE_VERSION = 2
-
-// L'offre « ultime-plus » a été retirée : les comptes déjà enregistrés passent sur Ultime.
-function normaliserPlan(plan: unknown): PlanId {
-  return plan === 'standard' ? 'standard' : 'ultime'
+const telephoneNational = (telephone: string) => {
+  const chiffres = telephone.replace(/\D/g, '').replace(/^224/, '')
+  if (chiffres.length !== 9) return chiffres
+  return `${chiffres.slice(0, 3)} ${chiffres.slice(3, 5)} ${chiffres.slice(5, 7)} ${chiffres.slice(7, 9)}`
 }
 
-const COMPTES_KEY = 'sila-comptes'
-
-export const chiffresTelephone = (telephone: string) => telephone.replace(/\D/g, '')
-
-type Compte = Omit<Session, 'onboarded'>
-
-function lireComptes(): Record<string, Compte> {
-  try {
-    return JSON.parse(localStorage.getItem(COMPTES_KEY) ?? '{}')
-  } catch {
-    return {}
+function versVehicule(v: ReponseCompte['vehicules'][number]): Vehicule {
+  return {
+    id: v.id,
+    categorie: v.categorie,
+    marque: v.marque,
+    modele: v.modele,
+    annee: v.annee ?? new Date().getFullYear(),
+    usage: v.usage ?? 'Personnelle',
+    couleur: v.couleur ?? undefined,
+    immatriculation: v.immatriculation ?? undefined,
+    image: v.categorie === 'Automobile' ? '/images/vehicule-corolla.webp' : undefined,
   }
-}
-
-function enregistrerCompte(session: Session) {
-  const cle = chiffresTelephone(session.profil.telephone)
-  if (!session.onboarded || !cle) return
-  try {
-    const { onboarded: _o, ...compte } = session
-    localStorage.setItem(COMPTES_KEY, JSON.stringify({ ...lireComptes(), [cle]: compte }))
-  } catch {}
 }
 
 const SilaContext = createContext<SilaState | null>(null)
 
 export function SilaProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false)
+  const [connecte, setConnecte] = useState(false)
+  const [role, setRole] = useState<Role>('utilisateur')
   const [session, setSession] = useState<Session>(DEFAULT_SESSION)
   const [jeBouge, setJeBouge] = useState<JeBouge>({ active: false })
 
-  useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(STORAGE_KEY)
-      if (saved) {
-        const { version, camions: _c, demandes: _d, ...parsed } = JSON.parse(saved)
-        const migrated = { ...DEFAULT_SESSION, ...parsed, plan: normaliserPlan(parsed.plan) }
-        if (version !== STORAGE_VERSION && parsed.entreprise && !parsed.monTransporteur) {
-          migrated.monTransporteur = nouveauTransporteur(parsed.entreprise, migrated.profil)
-        }
-        setSession(migrated)
-      }
-    } catch {}
-    setReady(true)
+  const update = useCallback((patch: Partial<Session>) => setSession((s) => ({ ...s, ...patch })), [])
+
+  const appliquer = useCallback((compte: ReponseCompte | { connecte: false }) => {
+    if (!('connecte' in compte) || !compte.connecte) {
+      setConnecte(false)
+      setRole('utilisateur')
+      setSession(DEFAULT_SESSION)
+      return
+    }
+    const u = compte.utilisateur
+    const [prenom, ...reste] = (u.nom ?? '').trim().split(/\s+/)
+    const profil: Profil = {
+      prenom: prenom ?? '',
+      nom: reste.join(' '),
+      telephone: telephoneNational(u.telephone),
+      pays: u.pays,
+      ville: u.ville,
+    }
+    const liste = compte.vehicules.map(versVehicule)
+    setConnecte(true)
+    setRole(u.role)
+    setSession((s) => ({
+      ...s,
+      onboarded: compte.onboarded,
+      profil,
+      plan: u.offre === 'standard' ? 'standard' : 'ultime',
+      vehicules: liste,
+      activeVehiculeId: liste.some((v) => v.id === s.activeVehiculeId) ? s.activeVehiculeId : liste[0]?.id ?? '',
+      entreprise: compte.entreprise,
+      monTransporteur:
+        compte.entreprise && !s.monTransporteur ? nouveauTransporteur(compte.entreprise, profil) : s.monTransporteur,
+    }))
   }, [])
 
   useEffect(() => {
-    if (!ready) return
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...session, version: STORAGE_VERSION }))
-    } catch {}
-    enregistrerCompte(session)
-  }, [ready, session])
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => appliquer(d))
+      .catch(() => appliquer({ connecte: false }))
+      .finally(() => setReady(true))
+  }, [appliquer])
 
-  const update = useCallback((patch: Partial<Session>) => setSession((s) => ({ ...s, ...patch })), [])
+  const demanderCode = useCallback(async (telephone: string, mode: 'connexion' | 'inscription') => {
+    try {
+      const r = await fetch('/api/auth/code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ telephone, mode }),
+      })
+      const d = await r.json()
+      return r.ok
+        ? { ok: true as const, codeSimule: d.codeSimule as string }
+        : { ok: false as const, erreur: d.erreur as string }
+    } catch {
+      return { ok: false as const, erreur: 'Connexion impossible. Vérifiez votre réseau.' }
+    }
+  }, [])
+
+  const seConnecter = useCallback(
+    async (
+      telephone: string,
+      code: string,
+      mode: 'connexion' | 'inscription' = 'connexion',
+      motDePasse?: string,
+    ) => {
+      try {
+        const r = await fetch('/api/auth/verifier', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ telephone, code, mode, motDePasse }),
+        })
+        const d = await r.json()
+        if (!r.ok) return { ok: false as const, erreur: d.erreur as string }
+        if (d.motDePasseRequis) return { ok: true as const, motDePasseRequis: true }
+        if (d.compte) appliquer(d.compte)
+        return { ok: true as const, demo: Boolean(d.demo) }
+      } catch {
+        return { ok: false as const, erreur: 'Connexion impossible. Vérifiez votre réseau.' }
+      }
+    },
+    [appliquer],
+  )
+
+  const setPlan = useCallback((p: PlanId) => {
+    setSession((s) => ({ ...s, plan: p }))
+    fetch('/api/auth/abonnement', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ offre: p }),
+    }).catch(() => {})
+  }, [])
+
+  const setVehicules = useCallback((liste: Vehicule[]) => {
+    setSession((s) => ({ ...s, vehicules: liste, activeVehiculeId: liste.some((v) => v.id === s.activeVehiculeId) ? s.activeVehiculeId : liste[0]?.id ?? '' }))
+    fetch('/api/auth/vehicules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vehicules: liste }),
+    }).catch(() => {})
+  }, [])
+
+  const setActiveVehiculeId = useCallback((activeVehiculeId: string) => update({ activeVehiculeId }), [update])
+
+  const activerPro = useCallback(
+    async (nom: string) => {
+      const entrepriseNom = nom.trim() || 'Mon entreprise'
+      setSession((s) => ({
+        ...s,
+        entreprise: entrepriseNom,
+        monTransporteur: s.monTransporteur
+          ? { ...s.monTransporteur, nom: entrepriseNom }
+          : nouveauTransporteur(entrepriseNom, s.profil),
+      }))
+      try {
+        await fetch('/api/flotte/pro', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nom: entrepriseNom,
+            telephone: `+224${session.profil.telephone.replace(/\D/g, '')}`,
+            ville: session.profil.ville,
+            description: '',
+            zones: ['Grand Conakry'],
+            marchandises: ['Colis et divers'],
+            categories: [],
+          }),
+        })
+        await fetch('/api/auth/abonnement', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ offre: 'pro' }),
+        })
+        setSession((s) => ({ ...s, plan: 'ultime' }))
+      } catch {}
+    },
+    [session.profil.telephone, session.profil.ville],
+  )
+
+  const completeOnboarding = useCallback<SilaState['completeOnboarding']>(
+    async ({ profil: p, plan: offre, vehicules: liste, entreprise: nom }) => {
+      const premier = liste[0]
+      try {
+        const r = await fetch('/api/auth/profil', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profil: p,
+            plan: offre,
+            vehicule: premier
+              ? {
+                  categorie: premier.categorie,
+                  marque: premier.marque,
+                  modele: premier.modele,
+                  annee: premier.annee,
+                  usage: premier.usage,
+                }
+              : undefined,
+          }),
+        })
+        const d = await r.json()
+        if (!r.ok) return false
+        appliquer(d.compte)
+        if (nom) await activerPro(nom)
+        return true
+      } catch {
+        return false
+      }
+    },
+    [appliquer, activerPro],
+  )
+
+  const resetOnboarding = useCallback(() => {
+    setJeBouge({ active: false })
+    setConnecte(false)
+    setRole('utilisateur')
+    setSession(DEFAULT_SESSION)
+    fetch('/api/auth/deconnexion', { method: 'POST' }).catch(() => {})
+  }, [])
 
   const value = useMemo<SilaState>(
     () => ({
       ready,
+      connecte,
+      role,
       onboarded: session.onboarded,
       profil: session.profil,
       prenom: session.profil.prenom || 'Vous',
       plan: session.plan,
-      setPlan: (plan) => update({ plan }),
+      setPlan,
       vehicules: session.vehicules,
-      setVehicules: (vehicules) => update({ vehicules }),
+      setVehicules,
       activeVehiculeId: session.activeVehiculeId,
-      setActiveVehiculeId: (activeVehiculeId) => update({ activeVehiculeId }),
+      setActiveVehiculeId,
       jeBouge,
       setJeBouge,
-      completeOnboarding: ({ profil, plan, vehicules, entreprise = null }) =>
-        update({
-          onboarded: true,
-          profil,
-          plan,
-          vehicules,
-          activeVehiculeId: vehicules[0]?.id ?? '',
-          entreprise,
-          monTransporteur: entreprise ? nouveauTransporteur(entreprise, profil) : null,
-        }),
       entreprise: session.entreprise,
-      activerPro: (nom) =>
-        setSession((s) => {
-          const entreprise = nom.trim() || 'Mon entreprise'
-          return {
-            ...s,
-            entreprise,
-            monTransporteur: s.monTransporteur ? { ...s.monTransporteur, nom: entreprise } : nouveauTransporteur(entreprise, s.profil),
-          }
-        }),
+      activerPro,
       transporteurs: session.monTransporteur ? [session.monTransporteur, ...DEMO_TRANSPORTEURS] : DEMO_TRANSPORTEURS,
       monTransporteur: session.monTransporteur,
       modifierMonTransporteur: (patch) =>
@@ -244,20 +416,26 @@ export function SilaProvider({ children }: { children: React.ReactNode }) {
             ),
           }
         }),
-      resetOnboarding: () => {
-        setJeBouge({ active: false })
-        setSession(DEFAULT_SESSION)
-      },
-      compteExiste: (telephone) => Boolean(lireComptes()[chiffresTelephone(telephone)]),
-      seConnecter: (telephone) => {
-        const compte = lireComptes()[chiffresTelephone(telephone)]
-        if (!compte) return false
-        setJeBouge({ active: false })
-        setSession({ ...DEFAULT_SESSION, ...compte, plan: normaliserPlan(compte.plan), onboarded: true })
-        return true
-      },
+      demanderCode,
+      seConnecter,
+      completeOnboarding,
+      resetOnboarding,
     }),
-    [ready, session, jeBouge, update],
+    [
+      ready,
+      connecte,
+      role,
+      session,
+      jeBouge,
+      setPlan,
+      setVehicules,
+      setActiveVehiculeId,
+      activerPro,
+      demanderCode,
+      seConnecter,
+      completeOnboarding,
+      resetOnboarding,
+    ],
   )
 
   return (

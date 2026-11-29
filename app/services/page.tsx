@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/sila/primitives'
 export const metadata: Metadata = { title: 'Services — Sila' }
 
 const CATS = [
-  { href: '/services/boutique', label: 'Boutique Total', desc: 'Lubrifiants, café, gaz, accessoires', image: '/images/total-logo-bois.jpg', icon: ShoppingBag, wide: true },
+  { href: '/services/boutique', label: 'Boutique Total', desc: 'Lubrifiants, café, gaz, accessoires', image: '/images/station.webp', icon: ShoppingBag, wide: true },
   { href: '/services/stations', label: 'Stations TotalEnergies', desc: 'Essence, gasoil, services et entretien', image: '/images/total-station.jpg', icon: Fuel, wide: true },
   { href: '/services/hotels', label: 'Hôtels', desc: 'Séjours et réceptions', image: '/images/hotel-pool.webp', icon: BedDouble },
   { href: '/services/pharmacies', label: 'Pharmacies', desc: 'Autour de vous', image: '/images/pharmacy.webp', icon: Cross },
