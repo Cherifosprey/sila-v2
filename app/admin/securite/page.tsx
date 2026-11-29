@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { SecuriteView } from '@/components/sila/admin/securite-view'
-import { getSecurite } from '@/lib/admin-extra'
+import { getSecurite } from '@/lib/server/admin-extra'
 
 export const metadata: Metadata = { title: 'Sécurité' }
 

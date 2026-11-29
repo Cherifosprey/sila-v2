@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { SubscriptionsView } from '@/components/sila/admin/subscriptions-view'
-import { getFormules } from '@/lib/admin-extra'
+import { getFormules } from '@/lib/server/admin-extra'
 
 export const metadata: Metadata = { title: 'Abonnements' }
 

@@ -8,10 +8,10 @@ import {
   BarChart3,
   Bell,
   Building2,
-  Handshake,
   ChevronDown,
   CreditCard,
   Globe,
+  Handshake,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -92,15 +92,21 @@ function isActive(pathname: string, href: string) {
   return href === '/admin' ? pathname === '/admin' : pathname.startsWith(href)
 }
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+export function AdminShell({ children, utilisateur }: { children: React.ReactNode; utilisateur: { nom: string; telephone: string } }) {
   return (
     <ToastProvider>
-      <ShellInner>{children}</ShellInner>
+      <ShellInner utilisateur={utilisateur}>{children}</ShellInner>
     </ToastProvider>
   )
 }
 
-function ShellInner({ children }: { children: React.ReactNode }) {
+function ShellInner({ children, utilisateur }: { children: React.ReactNode; utilisateur: { nom: string; telephone: string } }) {
+  const initiales = utilisateur.nom
+    .split(/\s+/)
+    .map((m) => m[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
   const pathname = usePathname()
   const router = useRouter()
   const toast = useToast()
@@ -275,22 +281,27 @@ function ShellInner({ children }: { children: React.ReactNode }) {
                 aria-expanded={menu === 'profil'}
                 className="flex min-h-10 items-center gap-2 rounded-xl pl-1 pr-1 hover:bg-muted md:pr-2"
               >
-                <span className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">MS</span>
+                <span className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{initiales || 'SA'}</span>
                 <ChevronDown className="hidden size-4 text-muted-foreground md:block" aria-hidden />
               </button>
               {menu === 'profil' && (
                 <Popover onClose={() => setMenu(null)} className="w-[min(92vw,260px)]">
                   <div className="px-4 py-3">
-                    <p className="text-sm font-semibold">Mohamed Sylla</p>
-                    <p className="text-sm text-muted-foreground">Super Admin</p>
+                    <p className="text-sm font-semibold">{utilisateur.nom}</p>
+                    <p className="text-sm text-muted-foreground">{utilisateur.telephone}</p>
                   </div>
                   <div className="border-t p-1.5">
                     <MenuLink onClick={() => go('/admin/securite')} icon={ShieldCheck} label="Sécurité et accès" />
                     <MenuLink onClick={() => go('/')} icon={Smartphone} label="Ouvrir l’app Sila" />
-                    <MenuLink onClick={async () => {
-                        await fetch('/api/portail/deconnexion', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
-                        window.location.href = '/portail/sila'
-                      }} icon={LogOut} label="Se déconnecter" />
+                    <MenuLink
+                      onClick={async () => {
+                        await fetch('/api/auth/deconnexion', { method: 'POST' })
+                        await fetch('/api/portail/deconnexion', { method: 'POST' }).catch(() => {})
+                        router.push('/connexion-admin')
+                      }}
+                      icon={LogOut}
+                      label="Se déconnecter"
+                    />
                   </div>
                 </Popover>
               )}
@@ -298,10 +309,6 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 md:px-8 md:py-8">
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs text-muted-foreground">
-              <span className="size-1.5 rounded-full bg-modere" aria-hidden />
-              Données d’exemple, en attente du branchement PostgreSQL
-            </p>
             {children}
           </main>
         </div>

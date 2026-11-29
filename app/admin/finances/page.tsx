@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { FinancesView } from '@/components/sila/admin/finances-view'
-import { getSeries, getTransactions } from '@/lib/admin-extra'
+import { getSeries, getTransactions } from '@/lib/server/admin-extra'
 
 export const metadata: Metadata = { title: 'Finances' }
 

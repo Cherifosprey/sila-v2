@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { TraficView } from '@/components/sila/admin/trafic-view'
-import { getAxesAdmin, getTraficStats } from '@/lib/admin-extra'
+import { getAxesAdmin, getTraficStats } from '@/lib/server/admin-extra'
 
 export const metadata: Metadata = { title: 'Trafic et données' }
 
