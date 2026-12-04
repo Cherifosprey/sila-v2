@@ -6,6 +6,7 @@ import { ChevronRight, Receipt, Truck } from 'lucide-react'
 import { OffreChooser } from '@/components/sila/abonnement/offre-chooser'
 import { PaiementSheet, type PaiementOuvert } from '@/components/sila/abonnement/paiement-sheet'
 import { PageHeader } from '@/components/sila/primitives'
+import { AchatsStore } from '@/components/sila/profil/achats-store'
 import { useSila } from '@/components/sila/sila-provider'
 import { OFFRE_LABEL, type OffreId } from '@/lib/admin-data'
 import { formatDate, formatGnf } from '@/lib/admin-format'
@@ -91,6 +92,8 @@ export function AbonnementsView() {
   return (
     <main className="flex flex-col gap-5 pb-32">
       <PageHeader title="Abonnements" subtitle="Choisissez l’offre qui vous correspond" back="/profil" />
+
+      <AchatsStore />
 
       {entreprise && (
         <Link href="/flotte/pro" className="mx-4 flex items-center gap-3 rounded-3xl bg-deep p-4 text-deep-foreground shadow-soft">

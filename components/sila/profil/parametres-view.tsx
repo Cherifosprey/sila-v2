@@ -14,6 +14,8 @@ import {
   type Consentement,
 } from '@/lib/sila-collecte'
 import { PageHeader } from '@/components/sila/primitives'
+import { useSila } from '@/components/sila/sila-provider'
+import { SuppressionCompte } from './suppression-compte'
 import { PAYS } from '@/lib/sila-data'
 import { cn } from '@/lib/utils'
 
@@ -25,6 +27,7 @@ const THEMES = [
 
 export function ParametresView() {
   const { theme: storedTheme, setTheme } = useTheme()
+  const { connecte } = useSila()
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   const theme = mounted ? storedTheme : undefined
@@ -87,6 +90,12 @@ export function ParametresView() {
       </Group>
 
       <DonneesLocales />
+
+      {connecte && (
+        <Group title="Compte">
+          <SuppressionCompte />
+        </Group>
+      )}
 
       <Group title="Langue">
         <p className="px-4 py-4 font-semibold">Français <span className="text-sm font-normal text-muted-foreground">· autres langues bientôt</span></p>

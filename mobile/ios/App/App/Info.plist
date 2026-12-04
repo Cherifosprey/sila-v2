@@ -31,10 +31,13 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>SILA utilise votre position pour vous situer sur la carte, calculer les distances et enregistrer vos trajets « Je bouge » lorsque vous l’avez accepté. La position n’est jamais utilisée en arrière-plan.</string>
+	<string>SILA utilise votre position pour vous situer sur la carte, calculer les distances et enregistrer vos trajets « Je bouge » lorsque vous l’avez accepté.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Quand vous activez « Je bouge », SILA continue d’enregistrer votre trajet même si l’application passe en arrière-plan, afin d’améliorer l’état du trafic. Une notification permanente rappelle que la collecte est active et permet de l’arrêter.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>location</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>

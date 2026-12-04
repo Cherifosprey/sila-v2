@@ -19,13 +19,8 @@ type Pont = {
   Plugins?: Record<string, Plugin | undefined>
 }
 
-declare global {
-  interface Window {
-    Capacitor?: Pont
-  }
-}
-
-const pont = (): Pont | undefined => (typeof window === 'undefined' ? undefined : window.Capacitor)
+const pont = (): Pont | undefined =>
+  typeof window === 'undefined' ? undefined : (window as unknown as { Capacitor?: Pont }).Capacitor
 const estNatif = () => Boolean(pont()?.isNativePlatform?.())
 const plugin = (nom: string) => pont()?.Plugins?.[nom]
 

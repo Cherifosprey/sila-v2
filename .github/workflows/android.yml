@@ -101,12 +101,24 @@ jobs:
           cp android/app/build/outputs/bundle/release/app-release.aab "dist/SILA-release.aab"
           ls -lh dist
 
+      - name: Empaqueter la coquille mobile (sans clé de signature)
+        run: |
+          rm -rf /tmp/sila-mobile
+          mkdir -p /tmp/sila-mobile
+          rsync -a \
+            --exclude node_modules --exclude build --exclude .gradle --exclude dist \
+            --exclude keystore.properties --exclude '*.jks' --exclude '*.keystore' \
+            mobile/ /tmp/sila-mobile/mobile/
+          (cd /tmp && zip -qr "$GITHUB_WORKSPACE/mobile/dist/SILA-Mobile.zip" sila-mobile)
+          ls -lh mobile/dist/SILA-Mobile.zip
+
       - uses: actions/upload-artifact@v4
         with:
           name: sila-android-${{ env.SILA_VERSION_NAME }}-${{ github.event_name == 'workflow_dispatch' && inputs.environnement || 'production' }}
           path: |
             mobile/dist/SILA-test.apk
             mobile/dist/SILA-release.aab
+            mobile/dist/SILA-Mobile.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -118,6 +130,7 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             mobile/dist/SILA-test.apk \
             mobile/dist/SILA-release.aab \
+            mobile/dist/SILA-Mobile.zip \
             --title "SILA ${GITHUB_REF_NAME}" \
             --notes "Build Android générée automatiquement. AAB signé avec la clé de téléversement configurée." \
             --draft

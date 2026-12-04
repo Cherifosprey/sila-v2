@@ -1,9 +1,28 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
-// URL du backend + interface Next.js commun aux trois plateformes (web, Android, iOS).
-// Aucune adresse n'est codée en dur : elle est fournie au moment du `cap sync`
-// (SILA_MOBILE_URL), ce qui permet de viser un environnement de test isolé ou la production.
-const SERVEUR = (process.env.SILA_MOBILE_URL || 'https://sila.gn').replace(/\/+$/, '')
+// Architecture mobile SILA (Android + iOS).
+//
+// L'interface et le backend restent le Next.js rendu côté serveur : la coquille
+// native charge une origine HTTPS unique (SILA_MOBILE_URL) et lui ajoute la
+// couche native (GPS, achats, push, retour Android, zones sûres).
+//
+// Ce n'est pas une configuration de live reload : aucun serveur de
+// développement n'est utilisé. L'URL est fournie au `cap sync` et la build de
+// production pointe l'environnement public. Les ressources embarquées (www/)
+// servent de coquille locale et de page hors ligne ; elles ne contiennent
+// aucune logique métier ni aucun secret.
+
+const brut = (process.env.SILA_MOBILE_URL || 'https://sila.gn').replace(/\/+$/, '')
+const debug = process.env.SILA_MOBILE_DEBUG === '1'
+
+// En production, seules les origines HTTPS sont acceptées. Une adresse locale
+// en HTTP n'est tolérée qu'en build de débogage explicite.
+const local = /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?$/.test(brut)
+if (!/^https:\/\//.test(brut) && !(debug && local)) {
+  throw new Error('SILA_MOBILE_URL doit être une URL HTTPS (HTTP local uniquement avec SILA_MOBILE_DEBUG=1).')
+}
+
+const SERVEUR = brut
 const DOMAINES = ['sila.gn', '*.sila.gn']
 
 const config: CapacitorConfig = {
@@ -12,8 +31,6 @@ const config: CapacitorConfig = {
   webDir: 'www',
   backgroundColor: '#0B0B0F',
   server: {
-    // SILA reste un Next.js rendu côté serveur : la coquille native charge cette origine
-    // unique et lui ajoute la couche native (GPS, push, retour Android, zones sûres...).
     url: SERVEUR,
     cleartext: false,
     errorPath: 'offline.html',
@@ -24,13 +41,16 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
     captureInput: true,
-    webContentsDebuggingEnabled: process.env.SILA_MOBILE_DEBUG === '1',
+    // Jamais de débogage WebView dans une build de production.
+    webContentsDebuggingEnabled: debug,
+    backgroundColor: '#0B0B0F',
   },
   ios: {
     contentInset: 'never',
+    // Le contenu vient de l'origine distante : les domaines applicatifs ne
+    // peuvent pas être limités sans casser la navigation Next.js.
     limitsNavigationsToAppBoundDomains: false,
     backgroundColor: '#0B0B0F',
-    scheme: 'sila',
   },
   plugins: {
     SplashScreen: {

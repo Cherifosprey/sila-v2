@@ -22,7 +22,16 @@ couche native. Le pont Capacitor est injecté au démarrage du document par Andr
 disponibles dans la page Next.js.
 
 L'URL ciblée n'est jamais codée en dur : `SILA_MOBILE_URL` est lue au `cap sync`
-(test isolé ou production).
+(test isolé ou production). Elle doit être en HTTPS ; une adresse HTTP locale
+n'est acceptée qu'avec `SILA_MOBILE_DEBUG=1`.
+
+**Architecture de production :** ce n'est pas un live reload. La build de
+production charge une origine HTTPS publique, sans serveur de développement. Les
+ressources embarquées (`www/`) fournissent la coquille locale, les icônes et la
+page `offline.html` utilisée en `errorPath`. Aucune logique métier ni aucun secret
+n'est embarqué ; le backend Next.js et PostgreSQL restent distants et communs aux
+trois plateformes. Le débogage WebView est désactivé hors `SILA_MOBILE_DEBUG=1`,
+le trafic en clair est interdit et la navigation est limitée aux domaines SILA.
 
 ## 2. Fonctionnalités natives
 
@@ -33,8 +42,10 @@ Implémentées dans `components/native/native-runtime.tsx` (aucun effet sur le w
 | --- | --- | --- |
 | Géolocalisation GPS | `navigator.geolocation` existant + permissions Android/iOS + autorisation WebView | Opérationnel (avant-plan) |
 | Collecte GPS autorisée | Flux « Je bouge » existant, consentement horodaté local | Opérationnel (avant-plan) |
-| Collecte en arrière-plan | **Non implémentée** : nécessite un service de premier plan Android, le mode `location` iOS et une justification de politique | Non livré (voir §5) |
-| Notifications push | Plugin `@capacitor/push-notifications`, jeton envoyé à `POST /api/mobile/appareils` | Code prêt ; dépend de FCM/APNs et de la migration 010 |
+| Collecte en arrière-plan | Service de premier plan Android (`CollecteService`) et `CLLocationManager` iOS (`SilaPlugins.swift`), pilotés par le plugin `Collecte` | Code livré ; **à valider sur appareil physique** (voir §5) |
+| Notifications push | Plugin `@capacitor/push-notifications`, jeton envoyé à `POST /api/mobile/appareils`, envoi serveur FCM/APNs (`lib/server/push.ts`) | Code prêt ; dépend des identifiants FCM/APNs (migration 010 appliquée) |
+| Achats intégrés | Plugin `Achats` (Google Play Billing / StoreKit 2), vérification serveur et synchronisation Neon | Code prêt ; dépend des produits et identifiants marchands (§4) |
+| Suppression de compte | `Paramètres → Compte` et page publique `/legal/suppression-compte` | Opérationnel |
 | Permissions | Manifest Android + `Info.plist` iOS | Configuré |
 | Connexion Internet | Plugin `@capacitor/network` + bandeau hors ligne | Opérationnel |
 | Mode hors connexion | Service worker existant (pages déjà visitées) + page locale `offline.html` en `server.errorPath` | Opérationnel pour les pages en cache |
@@ -66,27 +77,44 @@ plateformes imposent leur système de paiement :
 | Google Play | Politique Paiements : contenus numériques via Google Play Billing | ChapChap Pay interdit dans l'app Android pour SILA Ultime |
 | Web | Aucune obligation de facturation intégrée | ChapChap Pay conservé |
 
-**Plan d'intégration (non réalisé, dépend des comptes marchands) :**
+**Intégration préparée :**
 
-1. Créer les produits d'abonnement dans App Store Connect et Play Console.
-2. Ajouter StoreKit 2 et Google Play Billing dans la coquille (plugins dédiés).
-3. Créer les routes serveur de vérification de reçu et de synchronisation des droits
-   dans PostgreSQL Neon (`utilisateurs.offre`, table d'abonnements existante).
-4. N'activer la vente intégrée qu'après validation des reçus côté serveur.
+1. Les plugins natifs `Achats` ouvrent l'écran d'achat du store (Billing 7 /
+   StoreKit 2) et renvoient uniquement le jeton de transaction.
+2. `POST /api/paiements/mobile/verifier` revérifie le reçu auprès de Google ou
+   d'Apple, puis `synchroniserAchat` écrit `achats_mobile`, crée l'abonnement et
+   met à jour `utilisateurs.offre` dans Neon.
+3. `POST /api/paiements/mobile/restaurer` resynchronise les achats existants.
+4. Les webhooks `/api/paiements/apple/webhook` et
+   `/api/paiements/google/webhook` servent de déclencheurs et revérifient toujours
+   la transaction avant d'agir.
 
-**Tant que ce plan n'est pas terminé, l'achat d'abonnement doit rester masqué dans les
-applications mobiles** : proposer ChapChap Pay dans l'app exposait à un rejet
-(Apple 3.1.1, Google Play Paiements). Voir `store/GUIDE-GOOGLE-PLAY.md` §5.
+**Il reste à créer les produits et à fournir les identifiants marchands** (voir
+`docs/MOBILE-FINALISATION.md` §4). En mode test, un achat réel est refusé côté
+serveur : aucune vente n'est activée sans autorisation explicite. ChapChap Pay
+reste la voie de paiement du web.
 
 ## 5. Collecte GPS en arrière-plan
 
-Non livrée, volontairement :
+Code livré, non validé sur appareil physique :
 
-- Android exige un service de premier plan (`FOREGROUND_SERVICE_LOCATION`) et une
-  déclaration dans la Play Console, avec justification vidéo.
-- iOS exige le mode `location`, une justification écrite et une revue renforcée.
-- La politique de confidentialité actuelle précise que la collecte s'arrête quand
-  l'application est fermée ; la modifier avant toute collecte en arrière-plan.
+- **Android** : `CollecteService` (service de premier plan, type `location`) +
+  `CollectePlugin`. La notification permanente affiche « Collecte active » et
+  propose « Arrêter ». Le service démarre depuis l'application au premier plan :
+  seule l'autorisation « pendant l'utilisation » est nécessaire, aucune
+  `ACCESS_BACKGROUND_LOCATION`. Les points sont conservés localement (max 4 000)
+  et remis à la page au retour au premier plan.
+- **iOS** : `CollectePlugin` (CoreLocation) avec `allowsBackgroundLocationUpdates`,
+  `UIBackgroundModes: location` et `NSLocationAlwaysAndWhenInUseUsageDescription`.
+  L'indicateur système reste visible ; `arreter` coupe la mise à jour.
+- **Web** : `navigator.geolocation` au premier plan, inchangé.
+- Le filtrage (précision > 60 m, sauts > 400 m, vitesse > 140 km/h) et le
+  rattachement aux axes restent identiques pour toutes les sources.
+- **Avant publication** : test sur appareils physiques (Android 12–15, iOS 17–18),
+  vérification de la consommation batterie, déclaration du type de service de
+  premier plan dans Play Console et justification dans la fiche App Store.
+- La politique de confidentialité (`store/DONNEES-ET-CONFIDENTIALITE.md` §5) est
+  déjà alignée sur cette collecte.
 
 ## 6. Ce qui reste à faire côté comptes développeurs
 
@@ -97,7 +125,11 @@ Non livrée, volontairement :
 | Création de la fiche SILA et validation de `gn.sila.app` | Client |
 | Clé de téléversement Android définitive + Play App Signing | Client (le keystore ne doit jamais entrer dans git) |
 | Certificat de distribution Apple + profil + clé App Store Connect | Client |
-| Projet Firebase + `google-services.json` (FCM) | Client |
+| Projet Firebase + `google-services.json` (FCM) + compte de service | Client |
 | Clé APNs (.p8) dans App Store Connect | Client |
-| Application de la migration `010_appareils_push.sql` | Client (base Neon) |
+| ~~Application de la migration `010_appareils_push.sql`~~ | **Faite** sur la base de test |
+| Produits d'abonnement Play Console / App Store Connect + identifiants serveur | Client |
 | Validation juridique des documents de `store/` | Client |
+
+La liste exacte des fichiers et secrets attendus figure dans
+`docs/MOBILE-FINALISATION.md`.

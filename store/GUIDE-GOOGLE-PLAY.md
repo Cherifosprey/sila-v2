@@ -76,17 +76,25 @@ cd android && ./gradlew assembleDebug bundleRelease
 
 ## 5. Abonnements et politique de paiement
 
-SILA Ultime est un abonnement numérique : dans l'application Android, il doit passer
-par **Google Play Billing**. ChapChap Pay reste autorisé sur le web.
+SILA Ultime et Sila Pro sont des abonnements numériques : dans l'application
+Android, ils passent par **Google Play Billing**. ChapChap Pay reste autorisé sur
+le web.
 
-Avant de soumettre :
+Le code est prêt : `AchatsPlugin.java` ouvre l'écran d'achat Google Play, puis
+`POST /api/paiements/mobile/verifier` revérifie le jeton d'achat auprès de
+l'Android Publisher API avant d'activer l'abonnement dans Neon. La restauration
+(`POST /api/paiements/mobile/restaurer`) et les notifications Pub/Sub
+(`/api/paiements/google/webhook`) sont également en place.
 
-- soit intégrer Play Billing (produit d'abonnement, vérification du reçu côté serveur,
-  synchronisation de `utilisateurs.offre` dans PostgreSQL Neon) ;
-- soit **ne pas exposer l'achat d'abonnement** dans l'application mobile.
+Il reste à créer les produits dans Play Console et à fournir les identifiants
+serveur (voir `docs/MOBILE-FINALISATION.md` §4) :
 
-Tant que Play Billing n'est pas branché, la soumission avec un bouton ChapChap Pay
-dans l'app expose à un rejet pour « paiements ».
+- produits d'abonnement `sila_ultime_mensuel` et `sila_pro_mensuel` ;
+- compte de service Google Play + `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` ;
+- secret Pub/Sub `GOOGLE_PUBSUB_SECRET` et URL de notification.
+
+Tant que ces éléments manquent, l'achat intégré renvoie « Google Play non
+configuré » et rien n'est activé.
 
 ## 6. Fiche Play Console
 
@@ -98,9 +106,10 @@ Remplir avec `store/FICHE-GOOGLE-PLAY.md`, `store/DONNEES-ET-CONFIDENTIALITE.md`
 - Classification du contenu (questionnaire IARC).
 - Sécurité des données.
 - Politique de confidentialité : `https://sila.gn/legal/confidentialite`.
-- Suppression de compte : URL publique **obligatoire** (à créer, voir
-  `store/DONNEES-ET-CONFIDENTIALITE.md` §4).
-- Autorisation de localisation : justifier « position pendant l'utilisation ».
+- Suppression de compte : URL publique `https://sila.gn/legal/suppression-compte`
+  (page en place, voir `store/DONNEES-ET-CONFIDENTIALITE.md` §4).
+- Autorisation de localisation : justifier « position pendant l'utilisation » et
+  le type de service de premier plan `location` (déclaration Android 14).
 - Test interne : ajouter les testeurs, publier en **Test interne**, valider, puis
   passer en production par paliers (10 % → 50 % → 100 %).
 

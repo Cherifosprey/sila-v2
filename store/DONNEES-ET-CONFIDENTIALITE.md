@@ -47,32 +47,50 @@ Réponses à saisir :
 - **Suivi** : non.
 - **Manifeste de confidentialité** : `mobile/ios/App/App/PrivacyInfo.xcprivacy`
   (UserDefaults, horodatage de fichiers, espace disque — API à raison obligatoire).
-- **Autorisations** : `NSLocationWhenInUseUsageDescription` uniquement. Aucune
-  autorisation caméra, photos, contacts, micro ou suivi.
+- **Autorisations** : `NSLocationWhenInUseUsageDescription` et
+  `NSLocationAlwaysAndWhenInUseUsageDescription` (collecte « Je bouge » en
+  arrière-plan), `UIBackgroundModes: location`. Aucune autorisation caméra,
+  photos, contacts, micro ou suivi.
 
 ## 4. Suppression de compte et de données
 
-**État actuel du code :**
+**Implémenté :**
 
-- Suppression des données locales : `Paramètres → Tout supprimer sur cet appareil`
-  (trajets, mesures, consentements, profil local).
-- Suppression du **compte serveur** : **non implémentée à ce jour**. C'est une
-  exigence bloquante pour Google Play (suppression dans l'app **et** page web dédiée).
+- Dans l'application : `Paramètres → Compte → Supprimer mon compte`. Deux
+  confirmations : code SMS envoyé au numéro du compte, puis saisie de « SUPPRIMER ».
+  La session est effacée immédiatement.
+- Sur le web, sans installer l'application :
+  `https://sila.gn/legal/suppression-compte` (page publique exigée par Google Play).
+- API : `POST /api/auth/compte/suppression` (envoi du code), `DELETE /api/auth/compte`
+  (suppression depuis l'app), `POST`/`PUT /api/compte/suppression` (page publique).
 
-**À faire avant soumission :**
+**Données supprimées :** profil, véhicules, abonnements, trajets synchronisés,
+consentements, jetons push, achats mobiles, journal de connexion, codes SMS,
+entreprise de flotte, demandes de transport et notifications.
 
-1. Ajouter `DELETE /api/auth/compte` (suppression du compte et des données liées :
-   véhicules, demandes, messages, jetons push, abonnements), protégée par la session.
-2. Ajouter l'action dans `Paramètres` avec confirmation.
-3. Publier une page publique `https://sila.gn/legal/suppression-compte`.
-4. Renseigner l'URL dans la Play Console.
+**Données conservées (limitées) :** reçus de paiement détachés de toute identité
+(`utilisateur_id = NULL`) pour l'obligation comptable ; mesures de trafic agrégées,
+sans lien avec une personne ; trace interne de la suppression dans
+`suppressions_compte` (empreinte HMAC du téléphone + résumé agrégé, jamais le
+numéro en clair).
+
+**Comptes administrateurs :** la suppression est refusée depuis l'application
+(opération d'exploitation réservée).
 
 ## 5. Position et consommation d'énergie
 
-- Lecture GPS uniquement lorsque l'application est au premier plan.
-- Aucun service de localisation en arrière-plan, aucune géolocalisation continue.
-- « Je bouge » s'arrête à la fermeture de l'application ou au retrait de l'autorisation.
+- Web : lecture GPS au premier plan uniquement (`navigator.geolocation`).
+- Application native : « Je bouge » démarre un service de localisation de premier
+  plan (Android) ou une session `CLLocationManager` en arrière-plan (iOS),
+  uniquement après consentement explicite et autorisation système.
+- Une notification permanente (Android) et l'indicateur de localisation (iOS)
+  rendent la collecte visible ; elle s'arrête dès la désactivation de « Je bouge ».
+- Android : autorisation « pendant l'utilisation » seulement — le service est
+  démarré depuis l'application au premier plan, aucune autorisation permanente
+  (`ACCESS_BACKGROUND_LOCATION`) n'est demandée.
+- iOS : mode `location` déclaré et justifié dans la fiche App Store.
 - Filtrage des points sur l'appareil (précision > 60 m, sauts > 400 m, vitesse > 140 km/h).
+- État : code livré, **non validé sur appareil physique** (voir `docs/MOBILE-FINALISATION.md`).
 
 ## 6. Sécurité
 

@@ -95,9 +95,15 @@ Utiliser `store/FICHE-APP-STORE.md` :
 
 - **Connexion** : fournir un compte joignable ; l'OTP SMS doit fonctionner pendant la
   revue (activer temporairement le mode test Sakitoo, code `000000`).
-- **Position** : justifier clairement l'usage avant-plan dans les notes de revue.
-- **Abonnements** : aucun contournement du paiement intégré.
-- **Suppression de compte** : obligatoire depuis iOS 16 ; à implémenter avant soumission.
+- **Position** : justifier l'usage « Je bouge » (collecte pendant le trajet, y
+  compris en arrière-plan, avec indicateur visible et arrêt immédiat) dans les
+  notes de revue.
+- **Abonnements** : aucun contournement du paiement intégré. StoreKit 2 est
+  préparé (`AchatsPlugin.swift`) et les reçus sont vérifiés côté serveur ; créer
+  les produits `gn.sila.ultime.mensuel` et `gn.sila.pro.mensuel` dans App Store
+  Connect (voir `docs/MOBILE-FINALISATION.md` §4).
+- **Suppression de compte** : en place dans l'application et sur
+  `https://sila.gn/legal/suppression-compte`.
 - **Liens externes** : les liens hors SILA s'ouvrent dans Safari, pas dans l'app.
 
 ## 8. Ce qui ne peut pas être fait ici
