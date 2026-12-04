@@ -109,6 +109,8 @@ jobs:
             --exclude node_modules --exclude build --exclude .gradle --exclude dist \
             --exclude keystore.properties --exclude '*.jks' --exclude '*.keystore' \
             mobile/ /tmp/sila-mobile/mobile/
+          mkdir -p /tmp/sila-mobile/.github/workflows
+          cp .github/workflows/*.yml /tmp/sila-mobile/.github/workflows/
           (cd /tmp && zip -qr "$GITHUB_WORKSPACE/mobile/dist/SILA-Mobile.zip" sila-mobile)
           ls -lh mobile/dist/SILA-Mobile.zip
 

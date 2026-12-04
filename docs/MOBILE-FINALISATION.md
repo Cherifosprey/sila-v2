@@ -12,6 +12,7 @@ réels.
 | Suppression de compte (application + page web) | Livrée | Testée de bout en bout sur la base de test (code SMS, suppression, conservation comptable) |
 | Migration `010_appareils_push.sql` | Appliquée | Table `appareils_push` présente |
 | Migrations `011` (suppression) et `012` (achats mobiles) | Appliquées | Tables et colonne `paiements.utilisateur_id` nullable |
+| Migration `013` (code SMS vérifié) | Appliquée | Connexion code + mot de passe réparée (code vérifié une seule fois) |
 | Envoi push serveur FCM + APNs | Livré | Non testé : identifiants FCM/APNs absents |
 | Collecte GPS en arrière-plan Android/iOS | Livrée | **Non testée sur appareil physique** |
 | Achats Google Play Billing / StoreKit 2 | Livrés | Non testés : produits et identifiants marchands absents |

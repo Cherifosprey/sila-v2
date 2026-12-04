@@ -220,15 +220,25 @@ export async function envoyerCode(telephone: string) {
 
 /** Vérifie un code sans le consommer (la consommation a lieu après le mot de passe). */
 export async function verifierCodeSms(telephone: string, code: string): Promise<string | null> {
-  const { rows } = await pool.query<{ id: string; otp_id: string | null; mode: 'test' | 'production' | null }>(
-    `SELECT id, otp_id, mode FROM codes_sms
-     WHERE telephone = $1 AND NOT utilise AND expire_le > now() AND otp_id IS NOT NULL
+  const { rows } = await pool.query<{
+    id: string
+    otp_id: string | null
+    mode: 'test' | 'production' | null
+    verifie_le: Date | null
+  }>(
+    `SELECT id, otp_id, mode, verifie_le FROM codes_sms
+     WHERE telephone = $1 AND NOT utilise AND expire_le > now()
      ORDER BY expire_le DESC LIMIT 1`,
     [telephone],
   )
   const ligne = rows[0]
   // Aucun code local : seul un code émis par Sakitoo peut être validé.
-  if (!ligne?.otp_id) return null
+  if (!ligne) return null
+
+  // Code déjà prouvé dans sa fenêtre de validité : la connexion se poursuit
+  // avec le mot de passe sans redemander le code à Sakitoo (usage unique).
+  if (ligne.verifie_le) return ligne.id
+  if (!ligne.otp_id) return null
 
   const resultat = await verifierOtp(ligne.otp_id, code, ligne.mode ?? 'test')
   if (!resultat.valid) {
@@ -237,6 +247,7 @@ export async function verifierCodeSms(telephone: string, code: string): Promise<
     })
     return null
   }
+  await pool.query(`UPDATE codes_sms SET verifie_le = now() WHERE id = $1`, [ligne.id])
   return ligne.id
 }
 

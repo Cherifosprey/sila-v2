@@ -27,6 +27,12 @@ worker permanent, aucune écriture disque au runtime.
    | `005_flotte_choix_entreprise.sql` | choix d'entreprise côté flotte |
    | `006_portail.sql` | portail Total / Agent (comptes, stations, journal) |
    | `007_comptes_et_acces.sql` | colonnes d'état du compte + **comptes de test** |
+   | `008_paiements_chapchap.sql` | paiements ChapChap Pay |
+   | `009_integrations_api.sql` | état et journal des intégrations |
+   | `010_appareils_push.sql` | jetons push FCM / APNs |
+   | `011_suppression_compte.sql` | suppression de compte |
+   | `012_achats_mobile.sql` | achats Google Play / App Store |
+   | `013_code_verifie.sql` | mémorisation de la vérification du code SMS |
 
    `007` ne sème les comptes que si la table `utilisateurs` est vide : sur une
    base déjà en service, il ne modifie aucune donnée.
@@ -53,19 +59,40 @@ worker permanent, aucune écriture disque au runtime.
    démarre pas. `package.json` lance déjà `next build --webpack` — ne pas le
    remplacer par `next build`.
 
-5. **Variables d'environnement** :
+5. **Variables d'environnement** (hPanel → *Node.js* → *Environment variables*) :
 
-   | Variable | Valeur |
+   | Variable | Obligatoire | Valeur |
+   | --- | --- | --- |
+   | `DATABASE_URL` | oui | chaîne Neon de l'étape 1 (`?sslmode=require`) |
+   | `SESSION_SECRET` | oui | `openssl rand -base64 32` |
+   | `SILA_SESSION_SECRET` | oui | `openssl rand -base64 32` (sessions flotte et portail) |
+   | `INFOS_SECRET` | oui | `openssl rand -base64 32` |
+   | `NEXT_PUBLIC_APP_URL` | oui | `https://ton-domaine.com` (sans slash final) |
+   | `SAKITOO_MODE` | oui | `test` (aucun SMS, code `000000`) ou `production` |
+   | `SAKITOO_TEST_API_KEY` | oui | clé de test Sakitoo |
+   | `SAKITOO_LIVE_API_KEY` | si production | clé live Sakitoo |
+   | `SAKITOO_BASE_URL` | oui | `https://api.sakitoo.com` |
+   | `CHAPCHAP_MODE` | oui | `test` ou `production` |
+   | `CHAPCHAP_API_KEY` | oui | clé API ChapChap Pay |
+   | `CHAPCHAP_HMAC_KEY` | oui | clé HMAC des webhooks ChapChap |
+   | `CHAPCHAP_BASE_URL` | oui | URL de l'API ChapChap Pay |
+   | `ADMIN_USER` | non | `admin` |
+   | `ADMIN_PASSWORD` | non | mot de passe du super-admin du portail (sans lui, `/admin` est fermé) |
+
+   Variables à ajouter **seulement** quand l'intégration correspondante est
+   réellement activée (sinon les fonctions concernées répondent
+   « non configuré », sans jamais simuler un succès) :
+
+   | Variable | Intégration |
    | --- | --- |
-   | `DATABASE_URL` | chaîne Neon de l'étape 1 (`?sslmode=require`) |
-   | `SESSION_SECRET` | `openssl rand -base64 32` |
-   | `SILA_SESSION_SECRET` | `openssl rand -base64 32` (sessions flotte et portail) |
-   | `INFOS_SECRET` | `openssl rand -base64 32` |
-   | `NEXT_PUBLIC_APP_URL` | `https://ton-domaine.com` (sans slash final) |
-   | `ADMIN_USER` | `admin` (optionnel) |
-   | `ADMIN_PASSWORD` | mot de passe du super-admin du portail (optionnel) |
+   | `FCM_SERVICE_ACCOUNT_JSON` | notifications Android (compte de service Firebase, JSON brut ou base64) |
+   | `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`, `APNS_ENV` | notifications iOS (`sandbox` pour les tests) |
+   | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_PACKAGE`, `GOOGLE_PUBSUB_SECRET` | achats Android |
+   | `APPLE_IAP_PRIVATE_KEY`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, `APPLE_BUNDLE_ID` | achats iOS |
+   | `ACHATS_MOBILE_MODE` | `test` tant que les achats réels ne sont pas autorisés |
 
-   `SESSION_SECRET` est exigé en production.
+   `SESSION_SECRET` est exigé en production. Aucune de ces valeurs ne doit être
+   écrite dans le dépôt ni exposée au navigateur.
 
 6. **Déployer**, puis relier le domaine (hPanel → *Domaines*). HTTPS automatique.
 7. Un `git push` sur `main` redéploie.
@@ -76,10 +103,11 @@ worker permanent, aucune écriture disque au runtime.
 
 - `/` → accueil ; `/onboarding` → écran de connexion.
 - `/api/auth/session` → `{"connecte":false}` tant qu'on n'est pas connecté.
-- Connexion utilisateur : `+224 620 00 00 01`, code **123456** (SMS simulé : le
-  code s'affiche aussi à l'écran).
-- Connexion admin : `+224 123 45 67 89`, code **9999** → `/admin`.
-  `/connexion-admin` accepte aussi le mot de passe **999999**.
+- Connexion utilisateur (mode test Sakitoo) : `+224 620 00 00 01`, code
+  **000000**, mot de passe **sila2026** (le code s'affiche aussi à l'écran).
+  Comptes de test : `+224620000001` à `+224620000005`.
+- Connexion admin : `+224 123 45 67 89` + mot de passe administrateur, puis le
+  code affiché à l'écran (hors production, en mode test) → `/admin`.
 
 ---
 
