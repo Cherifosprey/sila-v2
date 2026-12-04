@@ -77,7 +77,9 @@ worker permanent, aucune écriture disque au runtime.
    | `CHAPCHAP_HMAC_KEY` | oui | clé HMAC des webhooks ChapChap |
    | `CHAPCHAP_BASE_URL` | oui | URL de l'API ChapChap Pay |
    | `ADMIN_USER` | non | `admin` |
-   | `ADMIN_PASSWORD` | non | mot de passe du super-admin du portail (sans lui, `/admin` est fermé) |
+   | `ADMIN_PASSWORD` | **oui en production** | mot de passe du back-office (`/connexion-admin`) et du super-admin du portail. En production, le mot de passe de démonstration semé en base est refusé : sans `ADMIN_PASSWORD`, `/admin` est fermé |
+   | `RECETTE_PROTECTION` | non | `1` **uniquement sur un environnement de recette** : ferme tout le site derrière un mot de passe partagé. À retirer sur le site public |
+   | `RECETTE_PASSWORD` | si `RECETTE_PROTECTION=1` | mot de passe partagé de la recette (identifiant libre dans la fenêtre du navigateur) |
 
    Variables à ajouter **seulement** quand l'intégration correspondante est
    réellement activée (sinon les fonctions concernées répondent
@@ -106,8 +108,20 @@ worker permanent, aucune écriture disque au runtime.
 - Connexion utilisateur (mode test Sakitoo) : `+224 620 00 00 01`, code
   **000000**, mot de passe **sila2026** (le code s'affiche aussi à l'écran).
   Comptes de test : `+224620000001` à `+224620000005`.
-- Connexion admin : `+224 123 45 67 89` + mot de passe administrateur, puis le
-  code affiché à l'écran (hors production, en mode test) → `/admin`.
+- Connexion admin : `+224 123 45 67 89` + `ADMIN_PASSWORD`. Hors production et
+  en mode test, un code de test s'affiche à l'écran en second facteur. En
+  production, seul `ADMIN_PASSWORD` ouvre `/admin` (aucun code de test).
+
+### Environnement de recette
+
+Pour un déploiement de recette (test sur appareils réels avant la mise en
+ligne publique), ajouter `RECETTE_PROTECTION=1` et `RECETTE_PASSWORD` : toutes
+les pages et API répondent alors `401` sans le mot de passe partagé. Seuls les
+webhooks de paiement signés (`/api/paiements/webhook`,
+`/api/paiements/google/webhook`, `/api/paiements/apple/webhook`) restent
+joignables, leur authenticité étant vérifiée par signature. Les variables sont
+sans effet si `RECETTE_PROTECTION` n'est pas exactement `1` : sur le site public,
+retirer cette variable (ou la laisser vide).
 
 ---
 

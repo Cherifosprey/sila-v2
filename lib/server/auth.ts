@@ -288,6 +288,16 @@ export async function creerCompte(telephone: string, motDePasse: string): Promis
 }
 
 export async function verifierMotDePasseAdmin(compteId: string, motDePasse: string) {
+  // En production, le mot de passe du back-office vient de ADMIN_PASSWORD
+  // (secret d'hébergement). Le mot de passe de démonstration semé en base reste
+  // réservé aux environnements de test et ne peut jamais ouvrir /admin en ligne.
+  if (process.env.NODE_ENV === 'production') {
+    const attendu = process.env.ADMIN_PASSWORD
+    if (!attendu) return false
+    const recu = Buffer.from(motDePasse)
+    const reference = Buffer.from(attendu)
+    return recu.length === reference.length && timingSafeEqual(recu, reference)
+  }
   const { rows } = await pool.query(
     `SELECT 1 FROM utilisateurs
      WHERE id = $1 AND role = 'admin' AND mot_de_passe_hash IS NOT NULL

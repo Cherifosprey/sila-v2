@@ -39,6 +39,35 @@ async function roleDeLaSession(valeur: string | undefined) {
   }
 }
 
+// Environnement de recette : accès public restreint par un mot de passe partagé.
+// Activé uniquement sur demande explicite (RECETTE_PROTECTION=1), pour que le
+// développement local et l'aperçu restent utilisables sans configuration.
+// Les webhooks signés restent joignables : leur authenticité est vérifiée par signature.
+const RECETTE_EXEMPTIONS = [
+  '/api/paiements/webhook',
+  '/api/paiements/google/webhook',
+  '/api/paiements/apple/webhook',
+]
+
+function recetteActive() {
+  return process.env.RECETTE_PROTECTION === '1' && Boolean(process.env.RECETTE_PASSWORD)
+}
+
+function accesRecetteValide(entete: string | null) {
+  const motDePasse = process.env.RECETTE_PASSWORD
+  if (!entete || !motDePasse) return false
+  const [schema, valeur] = entete.split(' ')
+  if (schema !== 'Basic' || !valeur) return false
+  try {
+    const decode = atob(valeur)
+    const separateur = decode.indexOf(':')
+    if (separateur < 0) return false
+    return decode.slice(separateur + 1) === motDePasse
+  } catch {
+    return false
+  }
+}
+
 const ESPACES: { prefixe: string; role: RolePortail; connexion: string }[] = [
   { prefixe: '/total', role: 'total_admin', connexion: '/portail/total' },
   { prefixe: '/agent', role: 'agent', connexion: '/portail/agent' },
@@ -46,6 +75,18 @@ const ESPACES: { prefixe: string; role: RolePortail; connexion: string }[] = [
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl
+
+  // Recette : rien n'est servi sans le mot de passe partagé, hors webhooks signés.
+  if (
+    recetteActive() &&
+    !RECETTE_EXEMPTIONS.some((chemin) => pathname.startsWith(chemin)) &&
+    !accesRecetteValide(request.headers.get('authorization'))
+  ) {
+    return new NextResponse('Accès réservé à l’environnement de recette.', {
+      status: 401,
+      headers: { 'WWW-Authenticate': 'Basic realm="SILA recette", charset="UTF-8"' },
+    })
+  }
 
   // Back-office Sila : session administrateur, ou super administrateur du portail.
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
@@ -84,5 +125,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin', '/admin/:path*', '/api/admin/:path*', '/total', '/total/:path*', '/agent', '/agent/:path*'],
+  // Tout le site passe par le proxy : la protection de recette doit couvrir les
+  // pages comme les API. Les fichiers de build et les icônes en sont exclus.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 }
