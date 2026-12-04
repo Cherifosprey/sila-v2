@@ -25,10 +25,9 @@ function depuisB64url(s: string) {
 }
 
 export function secretSession() {
-  const s = process.env.SILA_SESSION_SECRET
-  if (s) return s
-  if (process.env.NODE_ENV === 'production') throw new Error('SILA_SESSION_SECRET manquant')
-  return 'sila-dev-secret-non-utilisable-en-production'
+  const s = process.env.SILA_SESSION_SECRET || process.env.SESSION_SECRET
+  if (!s) throw new Error('SILA_SESSION_SECRET manquant : aucune signature de session portail possible')
+  return s
 }
 
 async function cle() {

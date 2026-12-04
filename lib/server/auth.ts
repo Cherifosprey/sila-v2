@@ -1,17 +1,16 @@
 import 'server-only'
-import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { pool } from './db'
+import { journaliser, modeIntegration } from './integrations'
+import { ErreurSakitoo, cleSakitoo, envoyerOtp, verifierOtp } from './sakitoo'
 
 // Authentification téléphone + code SMS + mot de passe.
-// L'envoi SMS est simulé tant que le fournisseur n'est pas branché : un code
-// aléatoire est généré à chaque demande et renvoyé à l'application pour affichage.
-// Le code n'est jamais stocké en clair : seule son empreinte HMAC est conservée.
+// Les codes sont émis et vérifiés par Sakitoo SMS. En mode test, Sakitoo
+// n'envoie aucun SMS et accepte uniquement le code 000000 ; en production,
+// le vrai code reçu par SMS est vérifié auprès de Sakitoo. Aucun code de
+// contournement n'est accepté.
 
-// Portes dérobées de test : ces codes ne sont jamais générés aléatoirement.
-export const CODE_DEMO_UTILISATEUR = '123456'
-export const CODE_DEMO_ADMIN = '9999'
-export const CODES_DEMO = new Set([CODE_DEMO_UTILISATEUR, CODE_DEMO_ADMIN])
 export const TELEPHONE_DEMO = '+224620000001'
 export const TELEPHONE_ADMIN = '+224123456789'
 const TELEPHONES_DEMO = new Set([
@@ -89,23 +88,34 @@ function versCompte(l: Ligne): Compte {
 
 function secret() {
   const s = process.env.SESSION_SECRET || process.env.SILA_SESSION_SECRET
-  if (s) return s
-  if (process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET manquant')
-  return 'sila-dev-secret-non-utilisable-en-production'
+  if (!s) throw new Error('SESSION_SECRET manquant : aucune signature de session possible')
+  return s
 }
 
 const signer = (payload: string) => createHmac('sha256', secret()).update(payload).digest('base64url')
 
-// Cookie : « id.role.signature ». Le rôle est signé pour que le proxy puisse
-// garder /admin sans requête base.
-function verifier(valeur: string | undefined): { id: string; role: Role } | null {
+// Cookie : « id.role.mode.signature ». Le rôle et le mode sont signés pour que
+// le proxy puisse garder /admin sans requête base. Une session ouverte en mode
+// test n'est pas valable en production, et inversement.
+type SessionSignee = { id: string; role: Role; mode: 'test' | 'production' }
+
+function verifierSignature(valeur: string | undefined): SessionSignee | null {
   if (!valeur) return null
-  const [id, role, sig] = valeur.split('.')
-  if (!id || !role || !sig) return null
-  const attendu = Buffer.from(signer(`${id}.${role}`))
+  const [id, role, mode, sig] = valeur.split('.')
+  if (!id || !role || !mode || !sig) return null
+  if (mode !== 'test' && mode !== 'production') return null
+  const attendu = Buffer.from(signer(`${id}.${role}.${mode}`))
   const recu = Buffer.from(sig)
   if (attendu.length !== recu.length || !timingSafeEqual(attendu, recu)) return null
-  return { id, role: role === 'admin' ? 'admin' : 'utilisateur' }
+  return { id, role: role === 'admin' ? 'admin' : 'utilisateur', mode }
+}
+
+/** Session du cookie, valable seulement dans le mode d'intégration courant. */
+async function verifier(valeur: string | undefined): Promise<SessionSignee | null> {
+  const session = verifierSignature(valeur)
+  if (!session) return null
+  const mode = await modeIntegration('sakitoo')
+  return session.mode === mode ? session : null
 }
 
 export function normaliserTelephone(valeur: string) {
@@ -136,7 +146,7 @@ export async function utilisateurParTelephone(telephone: string): Promise<Compte
 /** Session courante (lecture seule, utilisable dans les Server Components). */
 export async function lireSession(): Promise<Compte | null> {
   const jar = await cookies()
-  const session = verifier(jar.get(COOKIE_SESSION)?.value)
+  const session = await verifier(jar.get(COOKIE_SESSION)?.value)
   if (!session) return null
   return utilisateurParId(session.id)
 }
@@ -151,7 +161,8 @@ const optionsSession = () =>
 
 export async function poserSession(id: string, role: Role) {
   const jar = await cookies()
-  jar.set(COOKIE_SESSION, `${id}.${role}.${signer(`${id}.${role}`)}`, {
+  const mode = await modeIntegration('sakitoo')
+  jar.set(COOKIE_SESSION, `${id}.${role}.${mode}.${signer(`${id}.${role}.${mode}`)}`, {
     ...optionsSession(),
     maxAge: 60 * 60 * 24 * 30,
   })
@@ -164,7 +175,7 @@ export async function effacerSession() {
 /** Identifiant de la session, sans requête base. */
 export async function identifiantSession() {
   const jar = await cookies()
-  return verifier(jar.get(COOKIE_SESSION)?.value)?.id ?? null
+  return (await verifier(jar.get(COOKIE_SESSION)?.value))?.id ?? null
 }
 
 export async function exigerAdmin() {
@@ -172,64 +183,76 @@ export async function exigerAdmin() {
   return compte?.role === 'admin' ? compte : null
 }
 
-const empreinte = (code: string, telephone: string) =>
-  createHash('sha256').update(`${telephone}:${code}:${secret()}`).digest('hex')
-
-/** Code à 6 chiffres, jamais égal à un code de démonstration ni à une suite triviale. */
-function genererCode() {
-  for (let i = 0; i < 50; i++) {
-    const code = String(randomInt(100000, 1000000))
-    if (CODES_DEMO.has(code) || /^(\d)\1{5}$/.test(code)) continue
-    return code
-  }
-  return '481205'
+/** Numéros de test autorisés quand l'intégration SMS tourne en mode test. */
+export function telephoneDeTest(telephone: string) {
+  return TELEPHONES_DEMO.has(telephone) || telephone === TELEPHONE_ADMIN
 }
 
 /**
- * Simule l'envoi d'un SMS : un code aléatoire est enregistré (haché) puis renvoyé
- * à l'appelant pour affichage. Fournisseur réel à brancher : envoyer le code par
- * SMS et ne plus le retourner.
+ * Envoie un code par Sakitoo SMS.
+ * - Mode test : Sakitoo n'envoie rien et accepte 000000 ; seuls les numéros de
+ *   test sont acceptés, les comptes réels restent isolés.
+ * - Mode production : vrai SMS, le code n'est jamais renvoyé à l'application.
+ * - Sans clé configurée : échec propre, aucun repli local.
  */
 export async function envoyerCode(telephone: string) {
-  const code = genererCode()
+  const mode = await modeIntegration('sakitoo')
+  const cle = cleSakitoo(mode)
+
+  if (!cle) {
+    throw new ErreurSakitoo(
+      mode === 'production' ? 'Clé Sakitoo de production absente.' : 'Clé Sakitoo de test absente.',
+      'CLE_ABSENTE',
+      503,
+    )
+  }
+
+  const otp = await envoyerOtp({ telephone, reference: `sila-${Date.now()}` })
   await pool.query(
-    `INSERT INTO codes_sms (telephone, code_hash, expire_le) VALUES ($1, $2, now() + interval '10 minutes')`,
-    [telephone, empreinte(code, telephone)],
+    `INSERT INTO codes_sms (telephone, otp_id, fournisseur, mode, expire_le)
+     VALUES ($1, $2, 'sakitoo', $3, now() + ($4 || ' seconds')::interval)`,
+    [telephone, otp.otp_id, mode, String(otp.expires_in || 300)],
   )
-  return { code }
+  await journaliser('sakitoo', 'envoi', 'succes', `Code envoyé (${mode}).`, { test: otp.test })
+  // En mode test, Sakitoo accepte le code 000000 ; il reste validé par Sakitoo.
+  return { code: mode === 'test' ? '000000' : undefined, mode }
 }
 
 /** Vérifie un code sans le consommer (la consommation a lieu après le mot de passe). */
-export async function codeSmsValide(telephone: string, code: string): Promise<string | null> {
-  const { rows } = await pool.query<{ id: string; code_hash: string }>(
-    `SELECT id, code_hash FROM codes_sms
+export async function verifierCodeSms(telephone: string, code: string): Promise<string | null> {
+  const { rows } = await pool.query<{
+    id: string
+    otp_id: string | null
+    mode: 'test' | 'production' | null
+    verifie_le: Date | null
+  }>(
+    `SELECT id, otp_id, mode, verifie_le FROM codes_sms
      WHERE telephone = $1 AND NOT utilise AND expire_le > now()
      ORDER BY expire_le DESC LIMIT 1`,
     [telephone],
   )
   const ligne = rows[0]
+  // Aucun code local : seul un code émis par Sakitoo peut être validé.
   if (!ligne) return null
-  if (ligne.code_hash !== empreinte(code, telephone)) return null
+
+  // Code déjà prouvé dans sa fenêtre de validité : la connexion se poursuit
+  // avec le mot de passe sans redemander le code à Sakitoo (usage unique).
+  if (ligne.verifie_le) return ligne.id
+  if (!ligne.otp_id) return null
+
+  const resultat = await verifierOtp(ligne.otp_id, code, ligne.mode ?? 'test')
+  if (!resultat.valid) {
+    await journaliser('sakitoo', 'erreur', 'erreur', `Code refusé : ${resultat.reason ?? 'invalide'}.`, {
+      attempts_left: resultat.attempts_left,
+    })
+    return null
+  }
+  await pool.query(`UPDATE codes_sms SET verifie_le = now() WHERE id = $1`, [ligne.id])
   return ligne.id
 }
 
 export async function consommerCode(id: string) {
   await pool.query(`UPDATE codes_sms SET utilise = true WHERE id = $1`, [id])
-}
-
-/**
- * Porte dérobée de test : 123456 ouvre un compte de démonstration (celui du
- * numéro s'il fait partie des comptes de test, sinon Mamadou Diallo) et 9999
- * ouvre le compte administrateur, sans mot de passe.
- */
-export async function compteDemo(code: string, telephone: string): Promise<Compte | null> {
-  if (code === CODE_DEMO_ADMIN) {
-    const admin = await utilisateurParTelephone(TELEPHONE_ADMIN)
-    return admin?.role === 'admin' ? admin : null
-  }
-  if (code !== CODE_DEMO_UTILISATEUR) return null
-  const duNumero = TELEPHONES_DEMO.has(telephone) ? await utilisateurParTelephone(telephone) : null
-  return duNumero ?? utilisateurParTelephone(TELEPHONE_DEMO)
 }
 
 export function motDePasseValide(motDePasse: string) {
@@ -265,6 +288,16 @@ export async function creerCompte(telephone: string, motDePasse: string): Promis
 }
 
 export async function verifierMotDePasseAdmin(compteId: string, motDePasse: string) {
+  // En production, le mot de passe du back-office vient de ADMIN_PASSWORD
+  // (secret d'hébergement). Le mot de passe de démonstration semé en base reste
+  // réservé aux environnements de test et ne peut jamais ouvrir /admin en ligne.
+  if (process.env.NODE_ENV === 'production') {
+    const attendu = process.env.ADMIN_PASSWORD
+    if (!attendu) return false
+    const recu = Buffer.from(motDePasse)
+    const reference = Buffer.from(attendu)
+    return recu.length === reference.length && timingSafeEqual(recu, reference)
+  }
   const { rows } = await pool.query(
     `SELECT 1 FROM utilisateurs
      WHERE id = $1 AND role = 'admin' AND mot_de_passe_hash IS NOT NULL

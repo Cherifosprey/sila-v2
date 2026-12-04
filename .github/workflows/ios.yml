@@ -1,0 +1,133 @@
+name: iOS — Archive et IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      environnement:
+        description: "Environnement ciblé"
+        type: choice
+        options: [test, production]
+        default: test
+      version_name:
+        description: "Version marketing (ex. 1.0.0)"
+        required: false
+        default: "1.0.0"
+      version_code:
+        description: "Numéro de build (entier croissant)"
+        required: false
+        default: "1"
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compilation iOS
+    runs-on: macos-15
+    permissions:
+      contents: write
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environnement || 'production' }}
+    env:
+      SILA_MOBILE_URL: ${{ (github.event_name == 'push' || inputs.environnement == 'production') && vars.SILA_PROD_URL || vars.SILA_TEST_URL }}
+      SILA_VERSION_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.version_name || '1.0.0' }}
+      SILA_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.version_code || '1' }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      PROVISIONING_PROFILE_SPECIFIER: ${{ secrets.IOS_PROVISIONING_PROFILE_NAME }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Dépendances de la coquille native
+        working-directory: mobile
+        run: npm ci
+
+      - name: Synchroniser la coquille avec l'URL ciblée
+        working-directory: mobile
+        run: |
+          if [ -z "$SILA_MOBILE_URL" ]; then
+            echo "::error::Renseignez la variable de dépôt SILA_TEST_URL ou SILA_PROD_URL."
+            exit 1
+          fi
+          npx cap sync ios
+
+      - name: Installer le certificat de distribution
+        env:
+          IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          if [ -z "$IOS_CERTIFICATE_P12_BASE64" ]; then
+            echo "::warning::Certificat Apple absent : archive non signée impossible."
+            exit 0
+          fi
+          KEYCHAIN=$RUNNER_TEMP/sila.keychain-db
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 16)
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$IOS_CERTIFICATE_P12_BASE64" | base64 -d > "$RUNNER_TEMP/certificat.p12"
+          security import "$RUNNER_TEMP/certificat.p12" -k "$KEYCHAIN" -P "$IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -d > ~/Library/MobileDevice/Provisioning\ Profiles/sila.mobileprovision
+
+      - name: Archiver et exporter l'IPA
+        working-directory: mobile/ios/App
+        run: |
+          if [ -z "$APPLE_TEAM_ID" ]; then
+            echo "::error::Secrets Apple manquants (APPLE_TEAM_ID, certificat, profil). Voir store/GUIDE-APPLE-APP-STORE.md."
+            exit 1
+          fi
+          xcodebuild -resolvePackageDependencies -project App.xcodeproj -scheme App
+          xcodebuild archive \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/SILA.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="$PROVISIONING_PROFILE_SPECIFIER" \
+            MARKETING_VERSION="$SILA_VERSION_NAME" \
+            CURRENT_PROJECT_VERSION="$SILA_VERSION_CODE" \
+            -allowProvisioningUpdates
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/SILA.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist ../ExportOptions.plist \
+            -allowProvisioningUpdates
+          mkdir -p ../../dist
+          cp "$RUNNER_TEMP"/export/*.ipa ../../dist/SILA.ipa
+          ditto -c -k --keepParent "$RUNNER_TEMP/SILA.xcarchive" ../../dist/SILA.xcarchive.zip
+          ls -lh ../../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sila-ios-${{ env.SILA_VERSION_NAME }}-${{ github.event_name == 'workflow_dispatch' && inputs.environnement || 'production' }}
+          path: |
+            mobile/dist/SILA.ipa
+            mobile/dist/SILA.xcarchive.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Release GitHub privée (tags uniquement)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}-ios" \
+            mobile/dist/SILA.ipa \
+            mobile/dist/SILA.xcarchive.zip \
+            --title "SILA ${GITHUB_REF_NAME} — iOS" \
+            --notes "Archive et IPA signées générées automatiquement." \
+            --draft

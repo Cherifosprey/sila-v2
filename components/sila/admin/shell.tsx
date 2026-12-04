@@ -21,6 +21,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  PlugZap,
   Search,
   ShieldCheck,
   Smartphone,
@@ -75,6 +76,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     title: 'Système',
     items: [
       { href: '/admin/monitoring', label: 'Monitoring', icon: Activity, keywords: 'serveur api incidents sauvegardes' },
+      { href: '/admin/integrations', label: 'Intégrations API', icon: PlugZap, keywords: 'sakitoo sms otp chapchap paiement webhook clés mode test production' },
       { href: '/admin/securite', label: 'Sécurité', icon: ShieldCheck, keywords: 'rôles permissions sessions journal 2fa' },
     ],
   },

@@ -4,6 +4,7 @@ import { trierMarques } from '@/lib/flotte-catalogue'
 import type { Abonnement, Demande, HistoriqueEntree, NotificationFlotte, StatutDemande, Vehicule } from '@/lib/flotte-types'
 import { ErreurFlotte, messageClient, statutApresActionClient, statutApresActionPro } from './flotte-regles'
 import type { FlotteStore } from './flotte-store'
+import { envoyerPush } from './push'
 
 const g = globalThis as unknown as { __silaPool?: Pool }
 const pool = (g.__silaPool ??= new Pool({
@@ -290,11 +291,23 @@ export const postgresStore: FlotteStore = {
       return { demande: demandePourPro(rows[0], eid), historique: h.rows.map(historique) }
     }),
 
-  actionPro: (uid, id, a) =>
-    tx(uid, false, async (c) => {
+  actionPro: async (uid, id, a) => {
+    // La notification est créée dans la transaction ; le push part après le
+    // commit, en best-effort, pour ne jamais bloquer ni annuler l'action.
+    const notif = await tx(uid, false, async (c) => {
       const eid = await exigerEntrepriseActive(c)
       await appliquerActionPro(c, eid, id, a)
-    }),
+      const { rows } = await c.query<{ destinataire_id: string; titre: string; texte: string }>(
+        `SELECT destinataire_id, titre, texte FROM flotte_notifications
+         WHERE demande_id = $1 AND destinataire_type = 'client' ORDER BY id DESC LIMIT 1`,
+        [id],
+      )
+      return rows[0] ?? null
+    })
+    if (notif) {
+      void envoyerPush(notif.destinataire_id, { titre: notif.titre, texte: notif.texte, url: '/flotte/demandes' })
+    }
+  },
 
   ajouterVehicule: (uid, v) =>
     tx(uid, false, async (c) => {

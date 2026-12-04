@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server'
 import {
   chargerCompte,
-  codeSmsValide,
-  compteDemo,
   consommerCode,
   creerCompte,
   enregistrerConnexion,
@@ -10,6 +8,7 @@ import {
   normaliserTelephone,
   poserSession,
   utilisateurParTelephone,
+  verifierCodeSms,
   verifierMotDePasse,
   type Compte,
 } from '@/lib/server/auth'
@@ -40,17 +39,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ erreur: 'Numéro et code requis.' }, { status: 400 })
   }
 
-  // Portes dérobées de test : accès direct à la démonstration, sans mot de passe.
-  const demo = await compteDemo(code, telephone)
-  if (demo) {
-    if (demo.statut === 'banni') {
-      return NextResponse.json({ erreur: 'Ce compte est suspendu. Contactez le support Sila.' }, { status: 403 })
-    }
-    const complet = await ouvrirSession(demo, telephone, 'Connexion démonstration')
-    return NextResponse.json({ ok: true, compte: complet, demo: true })
-  }
-
-  const codeId = await codeSmsValide(telephone, code)
+  // Le code est vérifié auprès de Sakitoo (ou localement en développement).
+  // Aucun code de contournement n'est accepté.
+  const codeId = await verifierCodeSms(telephone, code)
   if (!codeId) {
     const compte = await utilisateurParTelephone(telephone)
     await enregistrerConnexion(telephone, compte?.id ?? null, false)

@@ -3,6 +3,13 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useSila } from '@/components/sila/sila-provider'
 import {
+  arreterCollecteNative,
+  collecteNativeDisponible,
+  demarrerCollecteNative,
+  ecouterPointsNative,
+  pointsEnAttente,
+} from '@/components/native/collecte-native'
+import {
   calculerTrajet,
   enregistrerTrajet,
   fileAttente,
@@ -64,10 +71,6 @@ export function CollecteRunner() {
 
   useEffect(() => {
     if (!active) return
-    if (!('geolocation' in navigator)) {
-      publier({ statut: 'indisponible' })
-      return
-    }
 
     points.current = []
     let dernierFix: Fix | null = null
@@ -89,6 +92,58 @@ export function CollecteRunner() {
       })
     }
 
+    // Même filtrage et même rattachement aux axes, quelle que soit la source.
+    const traiter = (fix: Fix) => {
+      const rejet = filtrerFix(fix, dernierFix)
+      if (rejet === 'trop-rapproche') return
+      if (rejet) {
+        rejetes += 1
+        publier({ rejetes })
+        return
+      }
+      const match = rattacher(fix, dernierAxe)
+      dernierFix = fix
+      dernierAxe = match ? { axe: match.axe, segment: match.segment } : null
+      points.current.push({
+        ...fix,
+        axe: match?.axe ?? null,
+        segment: match?.segment ?? null,
+        distanceAxe: match?.distance ?? null,
+      })
+      publier({ statut: 'active', points: points.current.length, axe: match?.axe ?? null })
+    }
+
+    // Application native : service de localisation dédié, actif même en
+    // arrière-plan, avec notification permanente. Les points accumulés hors
+    // premier plan sont récupérés au retour dans l'application.
+    if (collecteNativeDisponible()) {
+      void demarrerCollecteNative()
+      const retirerEcoute = ecouterPointsNative(traiter)
+      const reprendre = () => {
+        void pointsEnAttente().then((liste) => liste.forEach((fix) => traiter(fix)))
+      }
+      reprendre()
+      const surVisibilite = () => {
+        if (document.visibilityState === 'visible') reprendre()
+      }
+      document.addEventListener('visibilitychange', surVisibilite)
+      window.addEventListener('pagehide', terminer)
+
+      return () => {
+        retirerEcoute()
+        document.removeEventListener('visibilitychange', surVisibilite)
+        window.removeEventListener('pagehide', terminer)
+        void arreterCollecteNative()
+        terminer()
+        publier({ statut: 'inactive', axe: null })
+      }
+    }
+
+    if (!('geolocation' in navigator)) {
+      publier({ statut: 'indisponible' })
+      return
+    }
+
     const demanderVeille = async () => {
       try {
         wakeLock = (await navigator.wakeLock?.request('screen')) ?? null
@@ -105,30 +160,13 @@ export function CollecteRunner() {
 
     const id = navigator.geolocation.watchPosition(
       (p) => {
-        const fix: Fix = {
+        traiter({
           lat: p.coords.latitude,
           lng: p.coords.longitude,
           t: p.timestamp,
           precision: p.coords.accuracy,
           vitesse: p.coords.speed,
-        }
-        const rejet = filtrerFix(fix, dernierFix)
-        if (rejet === 'trop-rapproche') return
-        if (rejet) {
-          rejetes += 1
-          publier({ rejetes })
-          return
-        }
-        const match = rattacher(fix, dernierAxe)
-        dernierFix = fix
-        dernierAxe = match ? { axe: match.axe, segment: match.segment } : null
-        points.current.push({
-          ...fix,
-          axe: match?.axe ?? null,
-          segment: match?.segment ?? null,
-          distanceAxe: match?.distance ?? null,
         })
-        publier({ statut: 'active', points: points.current.length, axe: match?.axe ?? null })
       },
       (err) => publier({ statut: err.code === err.PERMISSION_DENIED ? 'refusee' : 'attente-gps' }),
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },

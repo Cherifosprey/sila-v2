@@ -11,19 +11,15 @@ export type Session = Compte & { version: number }
 
 export const superAdminIdentifiant = () => process.env.ADMIN_USER || 'admin'
 
-/** Mot de passe Super Admin (ADMIN_PASSWORD). Valeur de démonstration hors production uniquement. */
+/** Mot de passe Super Admin (ADMIN_PASSWORD). Aucune valeur de repli, en aucun environnement. */
 export function superAdminMotDePasse() {
-  if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD
-  return process.env.NODE_ENV === 'production' ? null : 'sila-dev-admin'
+  return process.env.ADMIN_PASSWORD || null
 }
 
 /**
- * Accès provisoire demandé « en attendant » : identifiant 123456 / mot de passe 123456 dans les trois espaces.
- * Actif par défaut ; PORTAIL_ACCES_TEMPORAIRE=off le désactive immédiatement, sessions comprises.
+ * Comptes provisoires créés par l'ancien accès de démonstration « 123456 » :
+ * ils ne peuvent plus se connecter ni reprendre de session.
  */
-export const IDENTIFIANT_TEMPORAIRE = '123456'
-export const MOT_DE_PASSE_TEMPORAIRE = '123456'
-export const accesTemporaireActif = () => process.env.PORTAIL_ACCES_TEMPORAIRE !== 'off'
 export const estCompteTemporaire = (c: { prenom: string; nom: string }) => c.prenom === 'Accès' && c.nom === 'Temporaire'
 
 export function superAdmin(): Session {
@@ -91,11 +87,11 @@ export async function sessionCourante(): Promise<Session | null> {
   const j = await lireJeton((await cookies()).get(COOKIE_PORTAIL)?.value)
   if (!j) return null
   if (j.r === 'super_admin')
-    return j.s === SUPER_ADMIN_ID && (superAdminMotDePasse() || accesTemporaireActif()) ? superAdmin() : null
+    return j.s === SUPER_ADMIN_ID && superAdminMotDePasse() ? superAdmin() : null
   const store = await portailStore()
   const c = await store.compte({ compteId: j.s, role: j.r, stationId: null }, j.s)
   if (!c || c.role !== j.r || c.statut !== 'actif' || c.version !== j.v) return null
-  if (estCompteTemporaire(c) && !accesTemporaireActif()) return null
+  if (estCompteTemporaire(c)) return null
   return { ...publique(c), version: c.version }
 }
 

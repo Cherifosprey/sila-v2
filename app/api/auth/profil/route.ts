@@ -21,7 +21,9 @@ export async function POST(req: Request) {
   const complet = `${prenom} ${nom}`.trim()
   if (complet.length < 2) return NextResponse.json({ erreur: 'Nom requis.' }, { status: 400 })
 
-  const plan = body.plan && body.plan in PRIX ? body.plan : 'standard'
+  const demande = body.plan && body.plan in PRIX ? body.plan : 'standard'
+  // Une offre payante ne s'active jamais à l'inscription : elle passe par Chap Chap Pay.
+  const plan = PRIX[demande] > 0 ? 'standard' : demande
   const pays = (body.profil?.pays ?? 'Guinée').trim() || 'Guinée'
   const ville = (body.profil?.ville ?? 'Conakry').trim() || 'Conakry'
 

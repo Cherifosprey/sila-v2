@@ -165,7 +165,8 @@ export function OnboardingFlow() {
       setErreur('Enregistrement impossible. Réessayez.')
       return
     }
-    router.replace(entreprise ? '/flotte/pro' : '/')
+    // Offre payante ou flotte : le règlement se fait sur la page Abonnements.
+    router.replace(entreprise || plan !== 'standard' ? '/abonnements' : '/')
   }
 
   if (step === 'splash') {
@@ -345,13 +346,16 @@ export function OnboardingFlow() {
         {step === 'code' && (
           <>
             <StepTitle title="Entrez le code reçu" text={`Code envoyé au ${pays.indicatif} ${telephone}.`} />
-            <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
-              Envoi SMS simulé : votre code est <strong className="font-bold tracking-wider">{codeSimule || '—'}</strong>.
-            </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Accès de démonstration : code <strong className="font-semibold">123456</strong> (compte de test) ou{' '}
-              <strong className="font-semibold">9999</strong> (administrateur), sans mot de passe.
-            </p>
+            {codeSimule ? (
+              <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
+                Mode test : aucun SMS envoyé, le code est{' '}
+                <strong className="font-bold tracking-wider">{codeSimule}</strong>.
+              </p>
+            ) : (
+              <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
+                Un code à 6 chiffres vient d’être envoyé par SMS au {pays.indicatif} {telephone}.
+              </p>
+            )}
             <OtpInput
               value={code}
               onChange={(v) => {

@@ -9,10 +9,9 @@ import { cookies } from 'next/headers'
 const COOKIE = 'sila_uid'
 
 function secret() {
-  const s = process.env.SILA_SESSION_SECRET
-  if (s) return s
-  if (process.env.NODE_ENV === 'production') throw new Error('SILA_SESSION_SECRET manquant')
-  return 'sila-dev-secret-non-utilisable-en-production'
+  const s = process.env.SILA_SESSION_SECRET || process.env.SESSION_SECRET
+  if (!s) throw new Error('SILA_SESSION_SECRET manquant : aucun identifiant signé possible')
+  return s
 }
 
 const signer = (id: string) => createHmac('sha256', secret()).update(id).digest('base64url')

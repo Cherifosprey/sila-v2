@@ -1,0 +1,138 @@
+name: Android — APK de test et AAB de publication
+
+on:
+  workflow_dispatch:
+    inputs:
+      environnement:
+        description: "Environnement ciblé"
+        type: choice
+        options: [test, production]
+        default: test
+      version_name:
+        description: "VersionName (ex. 1.0.0)"
+        required: false
+        default: "1.0.0"
+      version_code:
+        description: "VersionCode (entier croissant)"
+        required: false
+        default: "1"
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compilation Android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environnement || 'production' }}
+    env:
+      SILA_MOBILE_URL: ${{ (github.event_name == 'push' || inputs.environnement == 'production') && vars.SILA_PROD_URL || vars.SILA_TEST_URL }}
+      SILA_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.version_code || '1' }}
+      SILA_VERSION_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.version_name || '1.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Dépendances de la coquille native
+        working-directory: mobile
+        run: npm ci
+
+      - name: Synchroniser la coquille avec l'URL ciblée
+        working-directory: mobile
+        run: |
+          if [ -z "$SILA_MOBILE_URL" ]; then
+            echo "::error::Renseignez la variable de dépôt SILA_TEST_URL ou SILA_PROD_URL."
+            exit 1
+          fi
+          npx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
+
+      - name: Décoder la clé de signature (si fournie)
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > sila-upload.jks
+            cat > keystore.properties <<EOF
+          storeFile=../sila-upload.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+            echo "Signature de publication configurée."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 absent : l'AAB sera produit non signé."
+          fi
+
+      - name: Compiler l'APK de test et l'AAB de publication
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease --console=plain
+
+      - name: Nommer les fichiers livrables
+        working-directory: mobile
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/SILA-test.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "dist/SILA-release.aab"
+          ls -lh dist
+
+      - name: Empaqueter la coquille mobile (sans clé de signature)
+        run: |
+          rm -rf /tmp/sila-mobile
+          mkdir -p /tmp/sila-mobile
+          rsync -a \
+            --exclude node_modules --exclude build --exclude .gradle --exclude dist \
+            --exclude keystore.properties --exclude '*.jks' --exclude '*.keystore' \
+            mobile/ /tmp/sila-mobile/mobile/
+          mkdir -p /tmp/sila-mobile/.github/workflows
+          cp .github/workflows/*.yml /tmp/sila-mobile/.github/workflows/
+          (cd /tmp && zip -qr "$GITHUB_WORKSPACE/mobile/dist/SILA-Mobile.zip" sila-mobile)
+          ls -lh mobile/dist/SILA-Mobile.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sila-android-${{ env.SILA_VERSION_NAME }}-${{ github.event_name == 'workflow_dispatch' && inputs.environnement || 'production' }}
+          path: |
+            mobile/dist/SILA-test.apk
+            mobile/dist/SILA-release.aab
+            mobile/dist/SILA-Mobile.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Release GitHub privée (tags uniquement)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            mobile/dist/SILA-test.apk \
+            mobile/dist/SILA-release.aab \
+            mobile/dist/SILA-Mobile.zip \
+            --title "SILA ${GITHUB_REF_NAME}" \
+            --notes "Build Android générée automatiquement. AAB signé avec la clé de téléversement configurée." \
+            --draft

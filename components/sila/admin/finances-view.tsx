@@ -1,8 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Banknote, Calendar, CircleAlert, Clock, Download, FileText, Receipt, Undo2, Wallet } from 'lucide-react'
+import { Banknote, Calendar, CircleAlert, Clock, Download, FileText, Receipt, TriangleAlert, Wallet } from 'lucide-react'
 import { OFFRE_LABEL, type OffreId } from '@/lib/admin-data'
 import type { Plage, PointCroissance, StatutTransaction, Transaction } from '@/lib/admin-extra'
 import { downloadCsv, formatCompact, formatDate, formatGnf, formatNombre, toCsv } from '@/lib/admin-format'
@@ -13,19 +14,22 @@ const STATUT: Record<StatutTransaction, { label: string; tone: 'green' | 'red' |
   reussie: { label: 'Réussie', tone: 'green' },
   echouee: { label: 'Échouée', tone: 'red' },
   'en-attente': { label: 'En attente', tone: 'amber' },
-  remboursee: { label: 'Remboursée', tone: 'neutral' },
+  annulee: { label: 'Annulée', tone: 'neutral' },
+  expiree: { label: 'Expirée', tone: 'neutral' },
+  erreur: { label: 'Erreur technique', tone: 'red' },
 }
 
 const PIE_COLORS = ['var(--chart-1)', 'var(--chart-2)']
 
-export function FinancesView({ transactions: initial, series }: { transactions: Transaction[]; series: Record<Plage, PointCroissance[]> }) {
+export function FinancesView({ transactions, series }: { transactions: Transaction[]; series: Record<Plage, PointCroissance[]> }) {
   const toast = useToast()
-  const [transactions, setTransactions] = useState(initial)
+  const router = useRouter()
   const [q, setQ] = useState('')
   const [statut, setStatut] = useState('tous')
   const [mode, setMode] = useState('tous')
   const [offre, setOffre] = useState('toutes')
   const [visible, setVisible] = useState(12)
+  const [verifiant, setVerifiant] = useState<string | null>(null)
 
   const mois = series.mois
   const ca = mois.reduce((s, p) => s + p.revenus, 0)
@@ -43,11 +47,16 @@ export function FinancesView({ transactions: initial, series }: { transactions: 
         .filter((o) => o.revenus > 0),
     [transactions],
   )
-  const parMode = useMemo(
-    () =>
-      (['Orange Money', 'MTN MoMo'] as const).map((m) => ({ nom: m, valeur: transactions.filter((t) => t.mode === m && t.statut === 'reussie').reduce((s, t) => s + t.montant, 0) })),
-    [transactions],
-  )
+  const parMode = useMemo(() => {
+    const totaux = new Map<string, number>()
+    for (const t of transactions) {
+      if (t.statut !== 'reussie') continue
+      totaux.set(t.mode, (totaux.get(t.mode) ?? 0) + t.montant)
+    }
+    return [...totaux.entries()].map(([nom, valeur]) => ({ nom, valeur }))
+  }, [transactions])
+
+  const modes = useMemo(() => [...new Set(transactions.map((t) => t.mode))].sort(), [transactions])
 
   const filtered = transactions.filter(
     (t) =>
@@ -57,9 +66,26 @@ export function FinancesView({ transactions: initial, series }: { transactions: 
       (offre === 'toutes' || t.offre === offre),
   )
 
-  const change = (id: string, next: StatutTransaction, message: string) => {
-    setTransactions((l) => l.map((t) => (t.id === id ? { ...t, statut: next } : t)))
-    toast(message)
+  const verifier = async (reference: string) => {
+    setVerifiant(reference)
+    try {
+      const r = await fetch('/api/admin/paiements/verifier', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference }),
+      })
+      const d = (await r.json().catch(() => ({}))) as { erreur?: string; statut?: string; actif?: boolean }
+      if (!r.ok) {
+        toast(d.erreur ?? 'Vérification impossible')
+        return
+      }
+      toast(d.actif ? 'Paiement confirmé, abonnement activé' : `Statut du paiement : ${d.statut ?? 'inconnu'}`)
+      router.refresh()
+    } catch {
+      toast('Vérification impossible')
+    } finally {
+      setVerifiant(null)
+    }
   }
 
   const exportCsv = () => {
@@ -96,9 +122,14 @@ export function FinancesView({ transactions: initial, series }: { transactions: 
 
       <section className="mt-3 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4" aria-label="Transactions">
         <Mini icon={Receipt} label="Transactions réussies" value={formatNombre(count('reussie'))} sub={formatGnf(sumStatut('reussie'))} />
-        <Mini icon={CircleAlert} label="Échouées" value={formatNombre(count('echouee'))} sub={formatGnf(sumStatut('echouee'))} />
         <Mini icon={Clock} label="Paiements en attente" value={formatNombre(count('en-attente'))} sub={formatGnf(sumStatut('en-attente'))} />
-        <Mini icon={Undo2} label="Remboursements" value={formatNombre(count('remboursee'))} sub={formatGnf(sumStatut('remboursee'))} />
+        <Mini
+          icon={CircleAlert}
+          label="Échouées / annulées"
+          value={formatNombre(count('echouee') + count('annulee') + count('expiree'))}
+          sub={formatGnf(sumStatut('echouee') + sumStatut('annulee') + sumStatut('expiree'))}
+        />
+        <Mini icon={TriangleAlert} label="Erreurs techniques" value={formatNombre(count('erreur'))} sub={formatGnf(sumStatut('erreur'))} />
       </section>
 
       <section className="mt-6">
@@ -151,11 +182,11 @@ export function FinancesView({ transactions: initial, series }: { transactions: 
       </section>
 
       <Card className="mt-6">
-        <SectionTitle title="Transactions" hint="Filtrez, validez les paiements en attente ou remboursez" />
+        <SectionTitle title="Transactions" hint="Paiements Chap Chap Pay, vérifiés côté serveur" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <SearchField value={q} onChange={(v) => { setQ(v); setVisible(12) }} placeholder="Client ou référence" />
           <SelectField label="Statut" value={statut} onChange={(v) => { setStatut(v); setVisible(12) }} options={[{ value: 'tous', label: 'Tous les statuts' }, ...Object.entries(STATUT).map(([v, s]) => ({ value: v, label: s.label }))]} />
-          <SelectField label="Moyen de paiement" value={mode} onChange={(v) => { setMode(v); setVisible(12) }} options={[{ value: 'tous', label: 'Tous les moyens' }, { value: 'Orange Money', label: 'Orange Money' }, { value: 'MTN MoMo', label: 'MTN MoMo' }]} />
+          <SelectField label="Moyen de paiement" value={mode} onChange={(v) => { setMode(v); setVisible(12) }} options={[{ value: 'tous', label: 'Tous les moyens' }, ...modes.map((m) => ({ value: m, label: m }))]} />
           <SelectField label="Abonnement" value={offre} onChange={(v) => { setOffre(v); setVisible(12) }} options={[{ value: 'toutes', label: 'Tous les abonnements' }, { value: 'ultime', label: 'Ultime' }, { value: 'pro', label: 'Flotte Pro' }, { value: 'data', label: 'Sila Data' }]} />
         </div>
         {filtered.length === 0 ? (
@@ -182,6 +213,7 @@ export function FinancesView({ transactions: initial, series }: { transactions: 
                         <span className="block text-xs text-muted-foreground">
                           {t.id} · {OFFRE_LABEL[t.offre]}
                         </span>
+                        {t.referenceCcp && <span className="block truncate text-[11px] text-muted-foreground/70">Chap Chap Pay : {t.referenceCcp}</span>}
                       </Td>
                       <Td className="tabular-nums">{formatGnf(t.montant)}</Td>
                       <Td className="hidden md:table-cell">{t.mode}</Td>
@@ -191,13 +223,8 @@ export function FinancesView({ transactions: initial, series }: { transactions: 
                       <Td className="hidden text-muted-foreground lg:table-cell">{formatDate(t.date)}</Td>
                       <Td className="text-right">
                         {t.statut === 'en-attente' && (
-                          <Btn size="sm" onClick={() => change(t.id, 'reussie', `Paiement ${t.id} validé`)}>
-                            Valider
-                          </Btn>
-                        )}
-                        {t.statut === 'reussie' && (
-                          <Btn size="sm" variant="ghost" onClick={() => change(t.id, 'remboursee', `Paiement ${t.id} remboursé`)}>
-                            Rembourser
+                          <Btn size="sm" disabled={verifiant === t.id} onClick={() => verifier(t.id)}>
+                            {verifiant === t.id ? 'Vérification…' : 'Vérifier'}
                           </Btn>
                         )}
                       </Td>

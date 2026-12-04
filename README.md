@@ -120,3 +120,21 @@ proxy.ts             protection de /admin
 - Ne jamais versionner `.env.local` : il est déjà exclu par `.gitignore`.
 - Les en-têtes de sécurité sont définis dans `next.config.mjs`.
 - Toute vérification de droits (admin, offre payante) doit être faite côté serveur.
+
+## 9. Applications mobiles Android et iOS
+
+Le dossier `mobile/` contient la coquille native Capacitor : elle charge cette
+application Next.js et ajoute les fonctions natives (GPS, notifications, bouton retour,
+zones sûres, clavier, liens externes). Le backend, la base PostgreSQL et les API
+restent uniques et communs au web et au mobile.
+
+```bash
+cd mobile && npm install
+SILA_MOBILE_URL=https://sila.gn npm run sync
+```
+
+- Architecture et limites : `docs/MOBILE-ARCHITECTURE.md`
+- Commandes, versions, signature : `mobile/README.md`
+- Préparation des stores : `store/` (fiches, données, captures, guides)
+- Compilation automatisée : `.github/workflows/android.yml` et `ios.yml`
+- Livrables déjà compilés : `mobile/dist/SILA-test.apk`, `mobile/dist/SILA-release.aab`
