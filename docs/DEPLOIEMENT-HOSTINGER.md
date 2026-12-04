@@ -33,6 +33,8 @@ worker permanent, aucune écriture disque au runtime.
    | `011_suppression_compte.sql` | suppression de compte |
    | `012_achats_mobile.sql` | achats Google Play / App Store |
    | `013_code_verifie.sql` | mémorisation de la vérification du code SMS |
+   | `014_etablissements_et_verification.sql` | annuaire d’établissements réels, dossier et vérification des entreprises Flotte Pro |
+   | `015_etablissements_seed.sql` | 231 établissements réels de Conakry (source OpenStreetMap, ODbL, extrait du 04/12/2026) |
 
    `007` ne sème les comptes que si la table `utilisateurs` est vide : sur une
    base déjà en service, il ne modifie aucune donnée.

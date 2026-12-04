@@ -131,8 +131,13 @@ export function OnboardingFlow() {
       setErreur('Enregistrement impossible. Réessayez.')
       return
     }
-    // Offre payante ou flotte : le règlement se fait sur la page Abonnements.
-    router.replace(entreprise || plan !== 'standard' ? '/abonnements' : '/')
+    // Flotte Pro : parcours professionnel complet (dossier + paiement Chap Chap Pay).
+    if (entreprise) {
+      router.replace('/flotte/pro/inscription')
+      return
+    }
+    // Offre payante personnelle : le règlement se fait sur la page Abonnements.
+    router.replace(plan !== 'standard' ? '/abonnements' : '/')
   }
 
   if (step === 'splash') {

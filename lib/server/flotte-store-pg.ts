@@ -218,7 +218,37 @@ export const postgresStore: FlotteStore = {
         c.query("SELECT * FROM flotte_notifications WHERE destinataire_type = 'entreprise' AND destinataire_id = $1 ORDER BY created_at DESC LIMIT 50", [String(e.id)]),
       ])
       return {
-        entreprise: { id: e.id, nom: e.nom, telephone: e.telephone, email: e.email ?? '', ville: e.ville ?? '', description: e.description ?? '', zones: e.zones, marchandises: e.marchandises, categories: e.categories },
+        entreprise: {
+          id: e.id,
+          nom: e.nom,
+          nomCommercial: e.nom_commercial ?? null,
+          telephone: e.telephone,
+          email: e.email ?? '',
+          ville: e.ville ?? '',
+          description: e.description ?? '',
+          zones: e.zones,
+          marchandises: e.marchandises,
+          categories: e.categories,
+          secteur: e.secteur ?? null,
+          adresse: e.adresse ?? null,
+          pays: e.pays ?? null,
+          lat: e.lat === null || e.lat === undefined ? null : Number(e.lat),
+          lng: e.lng === null || e.lng === undefined ? null : Number(e.lng),
+          whatsapp: e.whatsapp ?? null,
+          siteWeb: e.site_web ?? null,
+          responsableNom: e.responsable_nom ?? null,
+          responsableFonction: e.responsable_fonction ?? null,
+          responsableEmail: e.responsable_email ?? null,
+          rccm: e.rccm ?? null,
+          nif: e.nif ?? null,
+          formeJuridique: e.forme_juridique ?? null,
+          capacite: e.capacite ?? null,
+          nombreVehicules: e.nombre_vehicules === null || e.nombre_vehicules === undefined ? null : Number(e.nombre_vehicules),
+          disponibilites: e.disponibilites ?? null,
+          statutVerification: e.statut_verification,
+          motifStatut: e.motif_statut ?? null,
+          verifieLe: e.verifie_le ? iso(e.verifie_le) : null,
+        },
         abonnement: ab,
         demandes: d.rows.map((r) => demandePourPro(r, e.id)),
         vehicules: v.rows.map(
@@ -245,12 +275,39 @@ export const postgresStore: FlotteStore = {
   enregistrerEntreprise: (uid, e) =>
     tx(uid, false, async (c) => {
       await c.query(
-        `INSERT INTO flotte_entreprises (proprietaire_id, nom, telephone, email, ville, description, zones, marchandises, categories)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-         ON CONFLICT (proprietaire_id) DO UPDATE SET nom = EXCLUDED.nom, telephone = EXCLUDED.telephone, email = EXCLUDED.email,
-           ville = EXCLUDED.ville, description = EXCLUDED.description, zones = EXCLUDED.zones,
-           marchandises = EXCLUDED.marchandises, categories = EXCLUDED.categories, updated_at = now()`,
-        [uid, e.nom, e.telephone, e.email || null, e.ville || null, e.description || null, e.zones, e.marchandises, e.categories],
+        `INSERT INTO flotte_entreprises (proprietaire_id, nom, nom_commercial, telephone, email, ville, description, zones,
+           marchandises, categories, secteur, adresse, pays, lat, lng, whatsapp, site_web, responsable_nom,
+           responsable_fonction, responsable_email, rccm, nif, forme_juridique, capacite, nombre_vehicules, disponibilites)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
+         ON CONFLICT (proprietaire_id) DO UPDATE SET
+           nom = EXCLUDED.nom, nom_commercial = EXCLUDED.nom_commercial, telephone = EXCLUDED.telephone,
+           email = EXCLUDED.email, ville = EXCLUDED.ville, description = EXCLUDED.description, zones = EXCLUDED.zones,
+           marchandises = EXCLUDED.marchandises, categories = EXCLUDED.categories, secteur = EXCLUDED.secteur,
+           adresse = EXCLUDED.adresse, pays = EXCLUDED.pays, lat = EXCLUDED.lat, lng = EXCLUDED.lng,
+           whatsapp = EXCLUDED.whatsapp, site_web = EXCLUDED.site_web, responsable_nom = EXCLUDED.responsable_nom,
+           responsable_fonction = EXCLUDED.responsable_fonction, responsable_email = EXCLUDED.responsable_email,
+           rccm = EXCLUDED.rccm, nif = EXCLUDED.nif, forme_juridique = EXCLUDED.forme_juridique,
+           capacite = EXCLUDED.capacite, nombre_vehicules = EXCLUDED.nombre_vehicules,
+           disponibilites = EXCLUDED.disponibilites, updated_at = now()`,
+        [
+          uid, e.nom, e.nomCommercial || null, e.telephone, e.email || null, e.ville || null, e.description || null,
+          e.zones, e.marchandises, e.categories, e.secteur || null, e.adresse || null, e.pays || null,
+          e.lat, e.lng, e.whatsapp || null, e.siteWeb || null, e.responsableNom || null,
+          e.responsableFonction || null, e.responsableEmail || null, e.rccm || null, e.nif || null,
+          e.formeJuridique || null, e.capacite || null, e.nombreVehicules, e.disponibilites || null,
+        ],
+      )
+      // Progression du dossier : le paiement ne vaut pas validation administrative.
+      await c.query(
+        `UPDATE flotte_entreprises e SET statut_verification = CASE
+           WHEN e.statut_verification IN ('validee', 'refusee', 'suspendue', 'informations-demandees') THEN e.statut_verification
+           WHEN coalesce(e.responsable_nom, '') <> '' AND coalesce(e.rccm, '') <> '' AND coalesce(e.nif, '') <> ''
+                AND flotte_abonnement_actif(e.id) THEN 'en-attente-verification'
+           WHEN coalesce(e.responsable_nom, '') <> '' AND coalesce(e.rccm, '') <> '' AND coalesce(e.nif, '') <> ''
+                THEN 'en-attente-paiement'
+           ELSE 'inscription-incomplete' END
+         WHERE e.proprietaire_id = $1`,
+        [uid],
       )
     }),
 
