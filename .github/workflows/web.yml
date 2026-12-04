@@ -1,0 +1,57 @@
+name: Web — vérification et build Node 20
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Next.js sans dépendances mobiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Identifier la révision et les outils
+        run: |
+          git rev-parse HEAD
+          node --version
+          pnpm --version
+
+      - name: Installer uniquement le projet web (types inclus)
+        run: NODE_ENV=development pnpm install --frozen-lockfile
+
+      - name: Vérifier l'isolation du sous-projet mobile
+        run: |
+          pnpm exec tsc --noEmit --incremental false --listFilesOnly > "$RUNNER_TEMP/typescript-files.txt"
+          if grep -Fq "$(pwd)/mobile/" "$RUNNER_TEMP/typescript-files.txt"; then
+            echo "::error::Le projet web inclut des fichiers mobile. Vérifier exclude dans tsconfig.json et les imports du projet web."
+            exit 1
+          fi
+
+      - name: Vérifier les types sans cache incrémental
+        run: pnpm exec tsc --noEmit --incremental false
+
+      - name: Compiler le projet web avec Webpack
+        run: pnpm build
