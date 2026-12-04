@@ -62,7 +62,26 @@ async function appel<T>(chemin: string, init?: RequestInit): Promise<T> {
   return (texte ? JSON.parse(texte) : {}) as T
 }
 
-/** Crée une opération E-Commerce et renvoie l'URL de paiement hébergée. */
+/**
+ * Chap Chap Pay refuse une URL de notification non HTTPS :
+ * 400 « Le champ [ notify_url ] doit utiliser le protocole HTTPS. »
+ * On ne transmet donc que des URL absolues en HTTPS.
+ */
+export function urlHttps(url?: string | null): string | null {
+  if (!url) return null
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' ? u.toString() : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Crée une opération E-Commerce et renvoie l'URL de paiement hébergée.
+ * Endpoint officiel de la référence API : POST /api/ecommerce/create → 201.
+ * (Le chemin /api/ecommerce/operation du guide renvoie 405 Method Not Allowed.)
+ */
 export async function creerOperation(params: {
   montant: number
   reference: string
@@ -70,14 +89,16 @@ export async function creerOperation(params: {
   callbackUrl: string
   returnUrl?: string
 }): Promise<OperationChapchap> {
+  const callback = urlHttps(params.callbackUrl)
+  const retour = urlHttps(params.returnUrl)
   return appel<OperationChapchap>('/ecommerce/create', {
     method: 'POST',
     body: JSON.stringify({
       amount: params.montant,
       order_id: params.reference,
       description: params.description,
-      callback_url: params.callbackUrl,
-      ...(params.returnUrl ? { return_url: params.returnUrl } : {}),
+      ...(callback ? { callback_url: callback } : {}),
+      ...(retour ? { return_url: retour } : {}),
     }),
   })
 }

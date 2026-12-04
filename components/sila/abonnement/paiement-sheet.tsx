@@ -82,15 +82,16 @@ export function PaiementSheet({
           Vous serez redirigé vers la page sécurisée Chap Chap Pay. SILA ne demande jamais votre code PIN.
         </p>
 
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href = paiement.url
-          }}
+        {/* Lien réel : sur le web, navigation directe (aucun pop-up) ;
+            dans les applications Capacitor, le navigateur système est ouvert
+            par la couche native (components/native/native-runtime.tsx). */}
+        <a
+          href={paiement.url}
+          rel="noopener noreferrer"
           className="flex min-h-12 items-center justify-center rounded-2xl bg-primary font-semibold text-primary-foreground shadow-lift"
         >
           Continuer vers le paiement
-        </button>
+        </a>
       </div>
     </div>
   )

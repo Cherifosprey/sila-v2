@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { OffreId } from '@/lib/admin-data'
 import { identifiantSession } from '@/lib/server/auth'
 import { chapchapConfigure } from '@/lib/server/chapchap'
+import { journaliser } from '@/lib/server/integrations'
 import { creerPaiement, montantOffre } from '@/lib/server/paiements'
 
 // Ouvre une tentative de paiement pour une offre payante.
@@ -27,7 +28,16 @@ export async function POST(req: Request) {
     const paiement = await creerPaiement(id, offre, appUrl)
     return NextResponse.json({ ok: true, ...paiement })
   } catch (erreur) {
-    console.error('[paiements] création impossible', erreur instanceof Error ? erreur.message : erreur)
-    return NextResponse.json({ erreur: 'Le paiement n’a pas pu être ouvert. Réessayez.' }, { status: 502 })
+    const detail = erreur instanceof Error ? erreur.message : 'Erreur inconnue'
+    console.error('[paiements] création impossible', detail)
+    // Cause technique conservée pour les administrateurs (journal des intégrations).
+    await journaliser('chapchap', 'erreur', 'erreur', `Paiement ${offre} impossible : ${detail}`, {
+      offre,
+      utilisateur: id,
+    })
+    return NextResponse.json(
+      { erreur: 'Le paiement n’a pas pu être ouvert. Réessayez.', detail: detail.slice(0, 300) },
+      { status: 502 },
+    )
   }
 }

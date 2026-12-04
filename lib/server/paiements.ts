@@ -1,9 +1,9 @@
 import 'server-only'
 import { randomBytes } from 'node:crypto'
 import { OFFRE_LABEL, OFFRE_PRIX_GNF, type OffreId } from '@/lib/admin-data'
-import { creerOperation, lireOperation, type OperationChapchap } from './chapchap'
+import { creerOperation, lireOperation, urlHttps, type OperationChapchap } from './chapchap'
 import { pool } from './db'
-import { modeIntegration } from './integrations'
+import { journaliser, modeIntegration } from './integrations'
 
 // Cycle de vie d'un paiement d'abonnement Chap Chap Pay.
 // Le montant vient toujours du barème serveur (lib/admin-data), jamais du client.
@@ -78,11 +78,23 @@ export async function creerPaiement(utilisateurId: string, offre: OffreId, appUr
 
   try {
     const racine = appUrl.replace(/\/+$/, '')
+    const callbackUrl = urlHttps(`${racine}/api/paiements/webhook`)
+    if (!callbackUrl) {
+      // Sans URL publique HTTPS, Chap Chap Pay refuse l'opération (400).
+      // On ouvre quand même le paiement : le statut reste vérifiable côté serveur.
+      await journaliser(
+        'chapchap',
+        'erreur',
+        'info',
+        `Webhook non transmis : URL publique non HTTPS (${racine}). Paiement ouvert sans callback.`,
+        { offre, reference },
+      )
+    }
     const operation = await creerOperation({
       montant,
       reference,
       description: `Abonnement SILA ${OFFRE_LABEL[offre]} — ${DUREE_ABONNEMENT_JOURS} jours`,
-      callbackUrl: `${racine}/api/paiements/webhook`,
+      callbackUrl: callbackUrl ?? '',
       returnUrl: `${racine}/abonnements`,
     })
 
