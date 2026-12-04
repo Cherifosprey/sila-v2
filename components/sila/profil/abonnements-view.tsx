@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronRight, Receipt, Truck } from 'lucide-react'
 import { OffreChooser } from '@/components/sila/abonnement/offre-chooser'
@@ -86,6 +86,17 @@ export function AbonnementsView() {
       await chargerHistorique()
     }
   }
+
+  // Retour depuis Chap Chap Pay : on vérifie une fois le paiement en cours
+  // pour afficher l'abonnement actif sans demander de clic supplémentaire.
+  const verificationAuto = useRef(false)
+  useEffect(() => {
+    if (verificationAuto.current) return
+    const enCours = historique.find((p) => p.statut === 'en_attente' || p.statut === 'en_cours')
+    if (!enCours) return
+    verificationAuto.current = true
+    void verifier(enCours.reference)
+  }, [historique])
 
   const enAttente = historique.filter((p) => p.statut === 'en_attente' || p.statut === 'en_cours')
 
