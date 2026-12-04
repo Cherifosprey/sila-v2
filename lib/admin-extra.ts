@@ -54,11 +54,21 @@ export const FONCTIONS = [
   'Export des données',
 ]
 
-export type StatutTransaction = 'reussie' | 'echouee' | 'en-attente' | 'remboursee'
-export type ModePaiement = 'Orange Money' | 'MTN MoMo'
+export type StatutTransaction = 'reussie' | 'echouee' | 'en-attente' | 'annulee' | 'expiree' | 'erreur'
+
+export type ModePaiement =
+  | 'Orange Money'
+  | 'MTN MoMo'
+  | 'PayCard'
+  | 'Carte bancaire'
+  | 'Kulu'
+  | 'Soutra Money'
+  | 'Akiba'
+  | 'Non précisé'
 
 export type Transaction = {
   id: string
+  referenceCcp?: string
   utilisateur: string
   offre: OffreId
   montant: number

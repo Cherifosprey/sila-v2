@@ -165,7 +165,8 @@ export function OnboardingFlow() {
       setErreur('Enregistrement impossible. Réessayez.')
       return
     }
-    router.replace(entreprise ? '/flotte/pro' : '/')
+    // Offre payante ou flotte : le règlement se fait sur la page Abonnements.
+    router.replace(entreprise || plan !== 'standard' ? '/abonnements' : '/')
   }
 
   if (step === 'splash') {

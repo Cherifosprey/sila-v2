@@ -1,15 +1,92 @@
 'use client'
 
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { ChevronRight, Truck } from 'lucide-react'
+import { ChevronRight, Receipt, Truck } from 'lucide-react'
 import { OffreChooser } from '@/components/sila/abonnement/offre-chooser'
+import { PaiementSheet, type PaiementOuvert } from '@/components/sila/abonnement/paiement-sheet'
 import { PageHeader } from '@/components/sila/primitives'
 import { useSila } from '@/components/sila/sila-provider'
+import { OFFRE_LABEL, type OffreId } from '@/lib/admin-data'
+import { formatDate, formatGnf } from '@/lib/admin-format'
+
+type PaiementHistorique = {
+  reference: string
+  offre: OffreId
+  montant: number
+  moyen: string | null
+  statut: string
+  date: string
+  url: string | null
+}
+
+const STATUT_PAIEMENT: Record<string, { label: string; classe: string }> = {
+  en_attente: { label: 'En attente', classe: 'bg-amber-100 text-amber-900' },
+  en_cours: { label: 'En cours', classe: 'bg-amber-100 text-amber-900' },
+  reussi: { label: 'Payé', classe: 'bg-emerald-100 text-emerald-900' },
+  echoue: { label: 'Échoué', classe: 'bg-red-100 text-red-900' },
+  annule: { label: 'Annulé', classe: 'bg-muted text-muted-foreground' },
+  expire: { label: 'Expiré', classe: 'bg-muted text-muted-foreground' },
+  erreur: { label: 'Erreur', classe: 'bg-red-100 text-red-900' },
+}
 
 export function AbonnementsView() {
-  const { plan, setPlan, entreprise, activerPro } = useSila()
-  const router = useRouter()
+  const { plan, setPlan, entreprise, activerPro, rafraichir } = useSila()
+  const [paiement, setPaiement] = useState<PaiementOuvert | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [historique, setHistorique] = useState<PaiementHistorique[]>([])
+  const [verification, setVerification] = useState<string | null>(null)
+
+  const chargerHistorique = useCallback(async () => {
+    try {
+      const r = await fetch('/api/paiements', { cache: 'no-store' })
+      if (!r.ok) return
+      const d = (await r.json()) as { paiements?: PaiementHistorique[] }
+      setHistorique(d.paiements ?? [])
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    chargerHistorique()
+  }, [chargerHistorique])
+
+  const lancerPaiement = async (offre: 'ultime' | 'pro') => {
+    setErreur(null)
+    try {
+      const r = await fetch('/api/paiements/initier', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ offre }),
+      })
+      const d = (await r.json().catch(() => ({}))) as { erreur?: string; montant?: number; url?: string; moyens?: string[] }
+      if (!r.ok || !d.url || !d.montant) {
+        setErreur(d.erreur ?? 'Le paiement est momentanément indisponible.')
+        return
+      }
+      setPaiement({ offre, montant: d.montant, url: d.url, moyens: d.moyens ?? [] })
+    } catch {
+      setErreur('Connexion impossible. Vérifiez votre réseau.')
+    }
+  }
+
+  const verifier = async (reference: string) => {
+    setVerification(reference)
+    try {
+      const r = await fetch('/api/paiements/verifier', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference }),
+      })
+      const d = (await r.json().catch(() => ({}))) as { actif?: boolean }
+      if (r.ok && d.actif) await rafraichir()
+    } catch {
+    } finally {
+      setVerification(null)
+      await chargerHistorique()
+    }
+  }
+
+  const enAttente = historique.filter((p) => p.statut === 'en_attente' || p.statut === 'en_cours')
 
   return (
     <main className="flex flex-col gap-5 pb-32">
@@ -31,17 +108,73 @@ export function AbonnementsView() {
       <div className="px-4">
         <OffreChooser
           plan={plan}
-          onSelectPlan={setPlan}
+          onSelectPlan={(id) => (id === 'standard' ? setPlan(id) : lancerPaiement('ultime'))}
           entreprise={entreprise}
-          onActiverPro={(nom) => {
-            activerPro(nom)
-            router.push('/flotte/pro')
+          onActiverPro={async (nom) => {
+            await activerPro(nom)
+            await lancerPaiement('pro')
           }}
-          proLabel={entreprise ? 'Ouvrir mon espace Flotte Pro' : 'Activer Flotte Pro'}
+          proLabel={entreprise ? 'Renouveler Flotte Pro' : 'Activer Flotte Pro'}
         />
       </div>
 
-      <p className="px-4 text-center text-xs text-muted-foreground">Paiement mobile (Orange Money, MTN MoMo) bientôt disponible. Changement d’offre simulé en démonstration.</p>
+      {erreur && (
+        <p role="alert" className="mx-4 rounded-2xl bg-destructive/10 p-3 text-sm text-destructive">
+          {erreur}
+        </p>
+      )}
+
+      {enAttente.length > 0 && (
+        <section className="mx-4 flex flex-col gap-2">
+          {enAttente.map((p) => (
+            <div key={p.reference} className="flex items-center gap-3 rounded-3xl bg-card p-4 shadow-soft">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{OFFRE_LABEL[p.offre]} · {formatGnf(p.montant)}</span>
+                <span className="block text-xs text-muted-foreground">Paiement en attente de confirmation</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => verifier(p.reference)}
+                disabled={verification === p.reference}
+                className="min-h-10 rounded-2xl bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              >
+                {verification === p.reference ? 'Vérification…' : 'Vérifier'}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {historique.length > 0 && (
+        <section className="mx-4 flex flex-col gap-2" aria-label="Historique des paiements">
+          <h2 className="flex items-center gap-2 px-1 text-sm font-semibold text-muted-foreground">
+            <Receipt className="size-4" aria-hidden /> Historique
+          </h2>
+          <ul className="divide-y rounded-3xl bg-card shadow-soft">
+            {historique.map((p) => {
+              const statut = STATUT_PAIEMENT[p.statut] ?? { label: p.statut, classe: 'bg-muted text-muted-foreground' }
+              return (
+                <li key={p.reference} className="flex items-center gap-3 p-4">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{OFFRE_LABEL[p.offre]}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {formatDate(p.date)} · {p.reference}
+                    </span>
+                  </span>
+                  <span className="text-sm font-semibold tabular-nums">{formatGnf(p.montant)}</span>
+                  <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${statut.classe}`}>{statut.label}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      <p className="px-4 text-center text-xs text-muted-foreground">
+        Paiement sécurisé par Chap Chap Pay (Orange Money, MTN MoMo et autres moyens disponibles sur votre compte).
+      </p>
+
+      {paiement && <PaiementSheet paiement={paiement} onFermer={() => setPaiement(null)} />}
     </main>
   )
 }

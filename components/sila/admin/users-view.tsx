@@ -264,8 +264,8 @@ export function UsersView({ users: initial, transactions, events }: { users: Use
                           {t.mode} · {formatDate(t.date)}
                         </p>
                       </div>
-                      <Badge tone={t.statut === 'reussie' ? 'green' : t.statut === 'echouee' ? 'red' : t.statut === 'remboursee' ? 'neutral' : 'amber'}>
-                        {{ reussie: 'Réussi', echouee: 'Échoué', 'en-attente': 'En attente', remboursee: 'Remboursé' }[t.statut]}
+                      <Badge tone={t.statut === 'reussie' ? 'green' : t.statut === 'echouee' || t.statut === 'erreur' ? 'red' : t.statut === 'en-attente' ? 'amber' : 'neutral'}>
+                        {{ reussie: 'Réussi', echouee: 'Échoué', 'en-attente': 'En attente', annulee: 'Annulé', expiree: 'Expiré', erreur: 'Erreur' }[t.statut]}
                       </Badge>
                     </li>
                   ))}

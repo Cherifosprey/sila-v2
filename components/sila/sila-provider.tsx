@@ -87,6 +87,7 @@ type SilaState = {
   role: Role
   entreprise: string | null
   activerPro: (nom: string) => Promise<void>
+  rafraichir: () => Promise<void>
   transporteurs: Transporteur[]
   monTransporteur: Transporteur | null
   modifierMonTransporteur: (patch: Partial<Omit<Transporteur, 'id'>>) => void
@@ -209,6 +210,13 @@ export function SilaProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setReady(true))
   }, [appliquer])
 
+  const rafraichir = useCallback(async () => {
+    try {
+      const r = await fetch('/api/auth/session', { cache: 'no-store' })
+      appliquer(await r.json())
+    } catch {}
+  }, [appliquer])
+
   const demanderCode = useCallback(async (telephone: string, mode: 'connexion' | 'inscription') => {
     try {
       const r = await fetch('/api/auth/code', {
@@ -294,12 +302,7 @@ export function SilaProvider({ children }: { children: React.ReactNode }) {
             categories: [],
           }),
         })
-        await fetch('/api/auth/abonnement', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ offre: 'pro' }),
-        })
-        setSession((s) => ({ ...s, plan: 'ultime' }))
+        // L'offre Pro n'est activée qu'après confirmation du paiement Chap Chap Pay.
       } catch {}
     },
     [session.profil.telephone, session.profil.ville],
@@ -364,6 +367,7 @@ export function SilaProvider({ children }: { children: React.ReactNode }) {
       setJeBouge,
       entreprise: session.entreprise,
       activerPro,
+      rafraichir,
       transporteurs: session.monTransporteur ? [session.monTransporteur, ...DEMO_TRANSPORTEURS] : DEMO_TRANSPORTEURS,
       monTransporteur: session.monTransporteur,
       modifierMonTransporteur: (patch) =>
@@ -431,6 +435,7 @@ export function SilaProvider({ children }: { children: React.ReactNode }) {
       setVehicules,
       setActiveVehiculeId,
       activerPro,
+      rafraichir,
       demanderCode,
       seConnecter,
       completeOnboarding,

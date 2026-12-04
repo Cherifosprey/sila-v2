@@ -260,29 +260,53 @@ const FONCTIONS_MAP = [
 /* Finances                                                            */
 /* ------------------------------------------------------------------ */
 
+const STATUT_PAIEMENT: Record<string, StatutTransaction> = {
+  en_attente: 'en-attente',
+  en_cours: 'en-attente',
+  reussi: 'reussie',
+  echoue: 'echouee',
+  annule: 'annulee',
+  expire: 'expiree',
+  erreur: 'erreur',
+}
+
+const MOYEN_PAIEMENT: Record<string, ModePaiement> = {
+  orange_money: 'Orange Money',
+  mtn_momo: 'MTN MoMo',
+  paycard: 'PayCard',
+  cc: 'Carte bancaire',
+  kulu: 'Kulu',
+  soutra_money: 'Soutra Money',
+  akiba: 'Akiba',
+}
+
+/** Transactions Chap Chap Pay réelles (table paiements), jamais simulées. */
 export async function getTransactions(): Promise<Transaction[]> {
   const { rows } = await pool.query<{
     id: string
+    reference_interne: string
+    reference_ccp: string | null
     utilisateur: string
     offre: OffreId
     montant_gnf: string
+    moyen_paiement: string | null
     statut: string
-    debut: Date
+    cree_le: Date
   }>(
-    `SELECT a.id, u.nom AS utilisateur, a.offre, a.montant_gnf, a.statut, a.debut
-     FROM abonnements a JOIN utilisateurs u ON u.id = a.utilisateur_id
-     ORDER BY a.debut DESC LIMIT 300`,
+    `SELECT p.id, p.reference_interne, p.reference_ccp, u.nom AS utilisateur, p.offre,
+            p.montant_gnf, p.moyen_paiement, p.statut, p.cree_le
+     FROM paiements p JOIN utilisateurs u ON u.id = p.utilisateur_id
+     ORDER BY p.cree_le DESC LIMIT 300`,
   )
-  const statut = (s: string): StatutTransaction =>
-    s === 'actif' ? 'reussie' : s === 'en_attente' ? 'en-attente' : s === 'resilie' ? 'remboursee' : 'echouee'
   return rows.map((r) => ({
-    id: `TX-${r.id.slice(0, 8).toUpperCase()}`,
+    id: r.reference_interne,
+    referenceCcp: r.reference_ccp ?? undefined,
     utilisateur: r.utilisateur || 'Compte sans nom',
     offre: r.offre,
     montant: Number(r.montant_gnf),
-    mode: 'Orange Money' as ModePaiement,
-    statut: statut(r.statut),
-    date: r.debut.toISOString(),
+    mode: (r.moyen_paiement && MOYEN_PAIEMENT[r.moyen_paiement]) || 'Non précisé',
+    statut: STATUT_PAIEMENT[r.statut] ?? 'erreur',
+    date: r.cree_le.toISOString(),
   }))
 }
 
