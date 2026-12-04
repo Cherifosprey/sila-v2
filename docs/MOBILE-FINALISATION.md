@@ -132,6 +132,13 @@ artifacts et dans une release **brouillon** lors d'un tag `v*`. Le workflow
 `ios.yml` reste prêt pour produire `SILA.ipa` dès que les certificats Apple sont
 disponibles.
 
+> **URL embarquée dans l'APK livré** : `https://sila.gn` (valeur par défaut de
+> `mobile/capacitor.config.ts`). Tant que le site n'est pas déployé sur ce
+> domaine, l'application affiche sa page hors ligne. Pour produire un APK qui
+> pointe l'environnement réel, renseignez les variables de dépôt
+> `SILA_TEST_URL` et `SILA_PROD_URL` puis lancez le workflow `android.yml` :
+> `npx cap sync` réécrit `server.url` avant la compilation.
+
 ## 8. Étapes de configuration externes
 
 ### Firebase (FCM)
