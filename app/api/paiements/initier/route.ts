@@ -3,7 +3,7 @@ import type { OffreId } from '@/lib/admin-data'
 import { identifiantSession } from '@/lib/server/auth'
 import { chapchapConfigure } from '@/lib/server/chapchap'
 import { journaliser } from '@/lib/server/integrations'
-import { creerPaiement, montantOffre } from '@/lib/server/paiements'
+import { creerPaiement, montantOffre, originePublique } from '@/lib/server/paiements'
 
 // Ouvre une tentative de paiement pour une offre payante.
 // Le montant est calculé ici, côté serveur : le client ne l'envoie jamais.
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ erreur: 'Le paiement mobile est momentanément indisponible.' }, { status: 503 })
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin
+  const appUrl = originePublique(req)
   try {
     const paiement = await creerPaiement(id, offre, appUrl)
     return NextResponse.json({ ok: true, ...paiement })

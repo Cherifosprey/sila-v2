@@ -50,6 +50,37 @@ export function montantOffre(offre: OffreId): number | null {
   return montant > 0 ? montant : null
 }
 
+/**
+ * URL publique du site, vue par le prestataire de paiement.
+ * Derrière un proxy, `req.url` porte l'adresse interne (http://0.0.0.0:3000),
+ * inutilisable pour un retour navigateur ou un webhook : on lit donc l'origine
+ * de la page appelante, puis l'hôte transmis par le proxy, quand
+ * NEXT_PUBLIC_APP_URL n'est pas configurée.
+ */
+export function originePublique(req: Request) {
+  const configuree = process.env.NEXT_PUBLIC_APP_URL?.trim()
+  if (configuree) return configuree.replace(/\/+$/, '')
+
+  // Origine réelle de la page qui déclenche le paiement : c'est exactement
+  // l'adresse vers laquelle le client doit revenir après avoir payé.
+  const origine = req.headers.get('origin')
+  if (origine) {
+    try {
+      const u = new URL(origine)
+      if (u.protocol === 'https:' || u.hostname === 'localhost') return u.origin
+    } catch {
+      /* origine illisible : on continue */
+    }
+  }
+
+  const hote = req.headers.get('x-forwarded-host') || req.headers.get('host')
+  if (!hote) return new URL(req.url).origin
+  const local = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|$)/.test(hote)
+  // Un hôte public est servi en HTTPS, même si un proxy interne annonce « http ».
+  const protocole = local ? 'http' : 'https'
+  return `${protocole}://${hote}`.replace(/\/+$/, '')
+}
+
 function nouvelleReference() {
   // 4 à 64 caractères alphanumériques, « - » et « _ » (contrainte Chap Chap Pay).
   return `SILA-${Date.now().toString(36).toUpperCase()}-${randomBytes(4).toString('hex').toUpperCase()}`
