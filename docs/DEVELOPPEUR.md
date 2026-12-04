@@ -65,6 +65,30 @@ Les statistiques et analyses (carburant en GNF, temps et argent economises) sont
 - Mettre en cache les donnees de trafic partagees par tous les utilisateurs.
 - Faire un test de charge (k6 ou Artillery) sur l'environnement final avant le lancement.
 
+## Integrations API
+
+Deux prestataires sont branches. Ils se pilotent depuis **Administration > Integrations API** (`/admin/integrations`) : statut, mode, presence des cles, test de connexion, dernier test, journal et statistiques. Aucune cle n'est affichee ni envoyee au navigateur.
+
+### Sakitoo SMS — codes OTP
+
+- Module : `lib/server/sakitoo.ts`. Le serveur demande un code (`POST /api/otp/send`) et le verifie aupres de Sakitoo (`POST /api/otp/verify`) : le code n'est jamais stocke en clair, seul l'`otp_id` l'est (`codes_sms`).
+- Mode **test** (`SAKITOO_TEST_API_KEY`) : aucun SMS, aucun debit, code **000000**, et seuls les numeros de test sont acceptes (620 00 00 01 a 05, administrateur 123 45 67 89).
+- Mode **production** (`SAKITOO_LIVE_API_KEY`) : vrai SMS, verification aupres de Sakitoo, aucun code de contournement.
+- Sans cle configuree en developpement, un code local est genere et affiche a l'ecran (repli de developpement uniquement).
+- Inscription, connexion et recuperation de compte passent toutes par ce meme parcours.
+
+### Chap Chap Pay — abonnements
+
+- Module : `lib/server/chapchap.ts` (API E-Commerce, en-tete `CCP-Api-Key`).
+- Le montant vient toujours du bareme serveur (`lib/admin-data.ts`), jamais du client.
+- L'abonnement n'est active qu'apres confirmation du prestataire : webhook signe (`CCP-HMAC-Signature`, HMAC-SHA256 du corps brut) ou verification serveur du statut de l'operation. Le montant recu est compare au montant attendu, et l'activation est idempotente.
+- URL du webhook a declarer dans le tableau de bord E-Commerce : `https://<domaine>/api/paiements/webhook`.
+- Les modes test et production utilisent la meme variable `CHAPCHAP_API_KEY` : remplacez sa valeur par la cle de production avant d'activer ce mode.
+
+### Modes et journalisation
+
+Le mode effectif suit `SAKITOO_MODE` / `CHAPCHAP_MODE` tant qu'aucun administrateur ne l'a change ; ensuite il vient de la table `integrations_api`. Le passage en production exige un test reussi avec la cle de production et une confirmation explicite ; chaque changement est journalise dans `integrations_journal` avec son auteur. Une session ouverte dans un mode n'est pas valable dans l'autre.
+
 ## Secrets
 
 Ne jamais ajouter `.env.local` au depot. Seul `.env.example` (sans valeurs reelles) est versionne.

@@ -20,11 +20,11 @@ const base64url = (octets: ArrayBuffer) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '')
 
-/** Rôle du cookie « id.role.signature », vérifié sans requête base. */
+/** Rôle du cookie « id.role.mode.signature », vérifié sans requête base. */
 async function roleDeLaSession(valeur: string | undefined) {
   if (!valeur) return null
-  const [id, role, sig] = valeur.split('.')
-  if (!id || !role || !sig) return null
+  const [id, role, mode, sig] = valeur.split('.')
+  if (!id || !role || !mode || !sig) return null
   try {
     const cle = await crypto.subtle.importKey(
       'raw',
@@ -33,7 +33,7 @@ async function roleDeLaSession(valeur: string | undefined) {
       false,
       ['sign'],
     )
-    const attendu = await crypto.subtle.sign('HMAC', cle, new TextEncoder().encode(`${id}.${role}`))
+    const attendu = await crypto.subtle.sign('HMAC', cle, new TextEncoder().encode(`${id}.${role}.${mode}`))
     return base64url(attendu) === sig ? (role === 'admin' ? 'admin' : 'utilisateur') : null
   } catch {
     return null

@@ -1,5 +1,6 @@
 import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { modeIntegration, type ModeIntegration } from './integrations'
 
 // Client serveur Chap Chap Pay (API E-Commerce officielle).
 // Référence : https://chapchappay.com/guide/ et https://chapchappay.com/api/swagger.json
@@ -15,8 +16,8 @@ export function chapchapConfigure() {
   return Boolean(process.env.CHAPCHAP_API_KEY)
 }
 
-export function modeChapchap(): 'test' | 'production' {
-  return process.env.CHAPCHAP_MODE === 'production' ? 'production' : 'test'
+export async function modeChapchap(): Promise<ModeIntegration> {
+  return modeIntegration('chapchap')
 }
 
 export type OperationChapchap = {
@@ -64,6 +65,7 @@ export async function creerOperation(params: {
   reference: string
   description: string
   callbackUrl: string
+  returnUrl?: string
 }): Promise<OperationChapchap> {
   return appel<OperationChapchap>('/ecommerce/create', {
     method: 'POST',
@@ -72,6 +74,7 @@ export async function creerOperation(params: {
       order_id: params.reference,
       description: params.description,
       callback_url: params.callbackUrl,
+      ...(params.returnUrl ? { return_url: params.returnUrl } : {}),
     }),
   })
 }
@@ -105,4 +108,50 @@ export function signatureValide(corpsBrut: string, signature: string | null) {
 export function cleApiValide(recue: string | null) {
   const cle = process.env.CHAPCHAP_API_KEY
   return Boolean(cle && recue && egal(recue, cle))
+}
+
+export type CompteChapchap = {
+  info?: {
+    name?: string
+    is_kyc_verified?: boolean
+    is_suspended?: boolean
+    is_closed?: boolean
+  }
+  services?: {
+    is_ecommerce_enabled?: boolean
+    is_qr_payment_enabled?: boolean
+    is_api_pull_enabled?: boolean
+    is_api_push_enabled?: boolean
+  }
+  balance?: { amount?: number; currency?: string }
+}
+
+export type TestChapchap = {
+  ok: boolean
+  mode: ModeIntegration
+  message: string
+  compte: string
+  ecommerce: boolean
+  kyc: boolean
+}
+
+/** Vérifie la clé du mode courant : compte, KYC, services activés et solde. */
+export async function testerConnexionChapchap(): Promise<TestChapchap> {
+  const mode = await modeChapchap()
+  const compte = await appel<CompteChapchap>('/account/info')
+  const nom = compte.info?.name || 'Compte sans nom'
+  const kyc = Boolean(compte.info?.is_kyc_verified)
+  const ecommerce = Boolean(compte.services?.is_ecommerce_enabled)
+  const solde =
+    typeof compte.balance?.amount === 'number'
+      ? `${compte.balance.amount.toLocaleString('fr-FR')} ${compte.balance.currency ?? 'GNF'}`
+      : null
+  const message = [
+    `${nom} · ${kyc ? 'KYC vérifié' : 'KYC non vérifié'}`,
+    ecommerce ? 'E-commerce activé' : 'E-commerce indisponible',
+    solde ? `solde ${solde}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return { ok: true, mode, message, compte: nom, ecommerce, kyc }
 }

@@ -83,8 +83,8 @@ export function ConnexionAdminForm() {
         </PrimaryButton>
 
         <p className="text-center text-xs leading-relaxed text-muted-foreground">
-          Compte de test : +224 123 45 67 89 · mot de passe 999999. Côté application, ce compte se connecte avec le
-          code SMS 9999.
+          Compte de test : +224 123 45 67 89 · mot de passe 999999. Côté application, ce compte se connecte par SMS
+          (en mode test, le code est 000000).
         </p>
       </form>
     </main>

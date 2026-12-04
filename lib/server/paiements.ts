@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { OFFRE_LABEL, OFFRE_PRIX_GNF, type OffreId } from '@/lib/admin-data'
 import { creerOperation, lireOperation, type OperationChapchap } from './chapchap'
 import { pool } from './db'
+import { modeIntegration } from './integrations'
 
 // Cycle de vie d'un paiement d'abonnement Chap Chap Pay.
 // Le montant vient toujours du barème serveur (lib/admin-data), jamais du client.
@@ -60,7 +61,7 @@ export async function creerPaiement(utilisateurId: string, offre: OffreId, appUr
   if (!montant) throw new Error('Offre sans paiement')
 
   const reference = nouvelleReference()
-  const environnement = process.env.CHAPCHAP_MODE === 'production' ? 'production' : 'test'
+  const environnement = await modeIntegration('chapchap')
 
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO paiements (utilisateur_id, offre, montant_gnf, devise, reference_interne, statut, environnement)
@@ -70,11 +71,13 @@ export async function creerPaiement(utilisateurId: string, offre: OffreId, appUr
   const id = rows[0].id
 
   try {
+    const racine = appUrl.replace(/\/+$/, '')
     const operation = await creerOperation({
       montant,
       reference,
       description: `Abonnement SILA ${OFFRE_LABEL[offre]} — ${DUREE_ABONNEMENT_JOURS} jours`,
-      callbackUrl: `${appUrl.replace(/\/+$/, '')}/api/paiements/webhook`,
+      callbackUrl: `${racine}/api/paiements/webhook`,
+      returnUrl: `${racine}/abonnements`,
     })
 
     await pool.query(
