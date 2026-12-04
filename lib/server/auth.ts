@@ -1,9 +1,9 @@
 import 'server-only'
-import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { pool } from './db'
 import { journaliser, modeIntegration } from './integrations'
-import { cleSakitoo, envoyerOtp, verifierOtp } from './sakitoo'
+import { ErreurSakitoo, cleSakitoo, envoyerOtp, verifierOtp } from './sakitoo'
 
 // Authentification téléphone + code SMS + mot de passe.
 // Les codes sont émis et vérifiés par Sakitoo SMS. En mode test, Sakitoo
@@ -88,9 +88,8 @@ function versCompte(l: Ligne): Compte {
 
 function secret() {
   const s = process.env.SESSION_SECRET || process.env.SILA_SESSION_SECRET
-  if (s) return s
-  if (process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET manquant')
-  return 'sila-dev-secret-non-utilisable-en-production'
+  if (!s) throw new Error('SESSION_SECRET manquant : aucune signature de session possible')
+  return s
 }
 
 const signer = (payload: string) => createHmac('sha256', secret()).update(payload).digest('base64url')
@@ -184,19 +183,6 @@ export async function exigerAdmin() {
   return compte?.role === 'admin' ? compte : null
 }
 
-const empreinte = (code: string, telephone: string) =>
-  createHash('sha256').update(`${telephone}:${code}:${secret()}`).digest('hex')
-
-/** Code à 6 chiffres, jamais une suite triviale (repli de développement sans Sakitoo). */
-function genererCode() {
-  for (let i = 0; i < 50; i++) {
-    const code = String(randomInt(100000, 1000000))
-    if (/^(\d)\1{5}$/.test(code)) continue
-    return code
-  }
-  return '481205'
-}
-
 /** Numéros de test autorisés quand l'intégration SMS tourne en mode test. */
 export function telephoneDeTest(telephone: string) {
   return TELEPHONES_DEMO.has(telephone) || telephone === TELEPHONE_ADMIN
@@ -207,22 +193,18 @@ export function telephoneDeTest(telephone: string) {
  * - Mode test : Sakitoo n'envoie rien et accepte 000000 ; seuls les numéros de
  *   test sont acceptés, les comptes réels restent isolés.
  * - Mode production : vrai SMS, le code n'est jamais renvoyé à l'application.
- * - Sans clé configurée (développement uniquement) : repli local simulé.
+ * - Sans clé configurée : échec propre, aucun repli local.
  */
 export async function envoyerCode(telephone: string) {
   const mode = await modeIntegration('sakitoo')
   const cle = cleSakitoo(mode)
 
   if (!cle) {
-    if (mode === 'production') throw new Error('SAKITOO_LIVE_API_KEY manquant')
-    const code = genererCode()
-    await pool.query(
-      `INSERT INTO codes_sms (telephone, code_hash, fournisseur, mode, expire_le)
-       VALUES ($1, $2, 'local', 'test', now() + interval '10 minutes')`,
-      [telephone, empreinte(code, telephone)],
+    throw new ErreurSakitoo(
+      mode === 'production' ? 'Clé Sakitoo de production absente.' : 'Clé Sakitoo de test absente.',
+      'CLE_ABSENTE',
+      503,
     )
-    await journaliser('sakitoo', 'envoi', 'info', 'Code simulé en local : clé Sakitoo absente.')
-    return { code, mode, simule: true }
   }
 
   const otp = await envoyerOtp({ telephone, reference: `sila-${Date.now()}` })
@@ -232,32 +214,29 @@ export async function envoyerCode(telephone: string) {
     [telephone, otp.otp_id, mode, String(otp.expires_in || 300)],
   )
   await journaliser('sakitoo', 'envoi', 'succes', `Code envoyé (${mode}).`, { test: otp.test })
-  return { code: mode === 'test' ? '000000' : undefined, mode, simule: false }
+  // En mode test, Sakitoo accepte le code 000000 ; il reste validé par Sakitoo.
+  return { code: mode === 'test' ? '000000' : undefined, mode }
 }
 
 /** Vérifie un code sans le consommer (la consommation a lieu après le mot de passe). */
 export async function verifierCodeSms(telephone: string, code: string): Promise<string | null> {
-  const { rows } = await pool.query<{ id: string; code_hash: string | null; otp_id: string | null; mode: 'test' | 'production' | null }>(
-    `SELECT id, code_hash, otp_id, mode FROM codes_sms
-     WHERE telephone = $1 AND NOT utilise AND expire_le > now()
+  const { rows } = await pool.query<{ id: string; otp_id: string | null; mode: 'test' | 'production' | null }>(
+    `SELECT id, otp_id, mode FROM codes_sms
+     WHERE telephone = $1 AND NOT utilise AND expire_le > now() AND otp_id IS NOT NULL
      ORDER BY expire_le DESC LIMIT 1`,
     [telephone],
   )
   const ligne = rows[0]
-  if (!ligne) return null
+  // Aucun code local : seul un code émis par Sakitoo peut être validé.
+  if (!ligne?.otp_id) return null
 
-  if (ligne.otp_id) {
-    const resultat = await verifierOtp(ligne.otp_id, code, ligne.mode ?? 'test')
-    if (!resultat.valid) {
-      await journaliser('sakitoo', 'erreur', 'erreur', `Code refusé : ${resultat.reason ?? 'invalide'}.`, {
-        attempts_left: resultat.attempts_left,
-      })
-      return null
-    }
-    return ligne.id
+  const resultat = await verifierOtp(ligne.otp_id, code, ligne.mode ?? 'test')
+  if (!resultat.valid) {
+    await journaliser('sakitoo', 'erreur', 'erreur', `Code refusé : ${resultat.reason ?? 'invalide'}.`, {
+      attempts_left: resultat.attempts_left,
+    })
+    return null
   }
-
-  if (ligne.code_hash !== empreinte(code, telephone)) return null
   return ligne.id
 }
 

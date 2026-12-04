@@ -9,9 +9,8 @@ const COOKIE_SESSION = 'sila_session'
 
 function secret() {
   const s = process.env.SESSION_SECRET || process.env.SILA_SESSION_SECRET
-  if (s) return s
-  if (process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET manquant')
-  return 'sila-dev-secret-non-utilisable-en-production'
+  if (!s) throw new Error('SESSION_SECRET manquant : aucune vérification de session possible')
+  return s
 }
 
 const base64url = (octets: ArrayBuffer) =>

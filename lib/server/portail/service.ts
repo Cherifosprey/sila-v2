@@ -25,9 +25,6 @@ import {
   verifierLimite,
 } from './regles'
 import {
-  IDENTIFIANT_TEMPORAIRE,
-  MOT_DE_PASSE_TEMPORAIRE,
-  accesTemporaireActif,
   contexte,
   estCompteTemporaire,
   ouvrirSession,
@@ -65,44 +62,6 @@ async function nouveauCode(identifiant: string): Promise<{ remis: CodeRemis; has
   return { remis: { identifiant, code, expireLe: expire }, hash: await hacher(normaliserCode(code)), expire }
 }
 
-/** Compte provisoire d'un espace, créé au premier usage (actif, mot de passe 123456, station rattachée pour un agent). */
-async function compteTemporaire(role: Exclude<Role, 'super_admin'>): Promise<CompteInterne> {
-  const store = await portailStore()
-  const admin = contexte(superAdmin())
-  const existant = (await store.comptes(admin, role)).find(estCompteTemporaire)
-  if (existant) {
-    if (existant.statut === 'actif' && existant.motDePasseHash) return existant
-    return store.majCompte(SYSTEME, existant.id, {
-      statut: 'actif',
-      motDePasseHash: await hacher(MOT_DE_PASSE_TEMPORAIRE),
-      invaliderSessions: true,
-    })
-  }
-  let stationId: string | null = null
-  if (role === 'agent') {
-    const stations = await store.stations(admin)
-    stationId = (stations.find((s) => s.active) ?? stations[0])?.id ?? null
-    if (!stationId) throw new ErreurPortail('Aucune station disponible pour le compte provisoire.', 503)
-  }
-  const code = await nouveauCode('temporaire')
-  const cree = await store.creerCompte(admin, {
-    role,
-    prenom: 'Accès',
-    nom: 'Temporaire',
-    telephone: '',
-    email: '',
-    stationId,
-    codeHash: code.hash,
-    codeExpire: code.expire,
-  })
-  return store.majCompte(SYSTEME, cree.id, {
-    statut: 'actif',
-    motDePasseHash: await hacher(MOT_DE_PASSE_TEMPORAIRE),
-    codeHash: null,
-    codeExpire: null,
-  })
-}
-
 // ------------------------------------------------------------------ Connexion
 
 export async function connexion(espace: Espace, identifiantBrut: unknown, mdpBrut: unknown, ip: string) {
@@ -112,17 +71,12 @@ export async function connexion(espace: Espace, identifiantBrut: unknown, mdpBru
   verifierLimite(cle)
   const refus = new ErreurPortail('Identifiant ou mot de passe incorrect.', 401)
 
-  const temporaire =
-    accesTemporaireActif() &&
-    egalConstant(identifiant, IDENTIFIANT_TEMPORAIRE) &&
-    egalConstant(mdp, MOT_DE_PASSE_TEMPORAIRE)
-
   if (espace === 'sila') {
     const attendu = superAdminMotDePasse()
-    if (!attendu && !temporaire) throw new ErreurPortail('La connexion Super Admin n’est pas configurée sur ce serveur.', 503)
-    const okId = attendu ? egalConstant(identifiant.toLowerCase(), superAdminIdentifiant().toLowerCase()) : false
-    const okMdp = attendu ? egalConstant(mdp, attendu) : false
-    if (!temporaire && (!okId || !okMdp)) {
+    if (!attendu) throw new ErreurPortail('La connexion Super Admin n’est pas configurée sur ce serveur.', 503)
+    const okId = egalConstant(identifiant.toLowerCase(), superAdminIdentifiant().toLowerCase())
+    const okMdp = egalConstant(mdp, attendu)
+    if (!okId || !okMdp) {
       noterEchec(cle)
       throw refus
     }
@@ -135,11 +89,9 @@ export async function connexion(espace: Espace, identifiantBrut: unknown, mdpBru
 
   const role = ROLE_PAR_ESPACE[espace]
   const store = await portailStore()
-  const c = temporaire
-    ? await compteTemporaire(role as Exclude<Role, 'super_admin'>)
-    : await store.compteParIdentifiant(SYSTEME, identifiant)
-  const ok = temporaire || (await verifierHash(mdp, c?.motDePasseHash ?? null))
-  if (!c || c.role !== role || !ok || (estCompteTemporaire(c) && !accesTemporaireActif())) {
+  const c = await store.compteParIdentifiant(SYSTEME, identifiant)
+  const ok = await verifierHash(mdp, c?.motDePasseHash ?? null)
+  if (!c || c.role !== role || !ok || estCompteTemporaire(c)) {
     noterEchec(cle)
     if (c && c.role === role) await journal(contexte(c), c, 'Échec de connexion', '', c.stationId)
     throw refus

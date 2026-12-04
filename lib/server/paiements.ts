@@ -63,6 +63,12 @@ export async function creerPaiement(utilisateurId: string, offre: OffreId, appUr
   const reference = nouvelleReference()
   const environnement = await modeIntegration('chapchap')
 
+  // Aucun paiement réel : la production reste bloquée côté serveur tant que
+  // l'exploitant n'a pas explicitement autorisé ce mode.
+  if (environnement !== 'test') {
+    throw new Error('Paiement bloqué : SILA fonctionne uniquement en environnement de test.')
+  }
+
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO paiements (utilisateur_id, offre, montant_gnf, devise, reference_interne, statut, environnement)
      VALUES ($1, $2, $3, 'GNF', $4, 'en_attente', $5) RETURNING id`,

@@ -121,7 +121,12 @@ function tranches(plage: Plage): Tranche[] {
 export async function getSeries() {
   const [users, abonnements, trajets, connexions] = await Promise.all([
     pool.query<{ inscrit_le: Date }>(`SELECT inscrit_le FROM utilisateurs`),
-    pool.query<{ debut: Date; montant_gnf: string }>(`SELECT debut, montant_gnf FROM abonnements WHERE statut = 'actif'`),
+    // Les abonnements issus de paiements de test ne sont pas des recettes réelles.
+    pool.query<{ debut: Date; montant_gnf: string }>(
+      `SELECT a.debut, a.montant_gnf FROM abonnements a
+       WHERE a.statut = 'actif'
+         AND NOT EXISTS (SELECT 1 FROM paiements p WHERE p.abonnement_id = a.id AND p.environnement = 'test')`,
+    ),
     pool.query<{ debut: Date }>(`SELECT debut FROM trajets`),
     pool.query<{ date: Date; utilisateur_id: string | null }>(`SELECT date, utilisateur_id FROM connexions WHERE statut = 'reussie'`),
   ])
@@ -221,8 +226,11 @@ const PLAN_FONCTIONS: Record<OffreId, boolean[]> = {
 export async function getFormules(): Promise<Formule[]> {
   const users = await getUsersAdmin()
   const { rows } = await pool.query<{ offre: OffreId; actifs: string; revenus: string }>(
-    `SELECT offre, count(*) AS actifs, COALESCE(sum(montant_gnf), 0) AS revenus
-     FROM abonnements WHERE statut = 'actif' AND fin > now() GROUP BY offre`,
+    `SELECT a.offre, count(*) AS actifs, COALESCE(sum(a.montant_gnf), 0) AS revenus
+     FROM abonnements a
+     WHERE a.statut = 'actif' AND a.fin > now()
+       AND NOT EXISTS (SELECT 1 FROM paiements p WHERE p.abonnement_id = a.id AND p.environnement = 'test')
+     GROUP BY a.offre`,
   )
   const actifsMap = new Map(rows.map((r) => [r.offre, { actifs: Number(r.actifs), revenus: Number(r.revenus) }]))
 
