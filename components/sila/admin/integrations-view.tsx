@@ -302,8 +302,8 @@ export function IntegrationsView({ initial }: { initial: EtatIntegrations }) {
         ) : (
           <div className="flex flex-col gap-3 text-sm leading-relaxed">
             <p>
-              Le mode test n’envoie aucun SMS, ne débite aucun crédit et accepte le code <strong>000000</strong> uniquement pour
-              les numéros de test.
+              Le mode test n’envoie aucun SMS, ne débite aucun crédit et accepte le code <strong>000000</strong> pour tout numéro
+              au format valide, selon les règles du bac à sable Sakitoo.
             </p>
             <p>Les sessions ouvertes en production seront fermées.</p>
           </div>

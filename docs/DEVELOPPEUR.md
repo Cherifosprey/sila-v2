@@ -72,10 +72,11 @@ Deux prestataires sont branches. Ils se pilotent depuis **Administration > Integ
 ### Sakitoo SMS — codes OTP
 
 - Module : `lib/server/sakitoo.ts`. Le serveur demande un code (`POST /api/otp/send`) et le verifie aupres de Sakitoo (`POST /api/otp/verify`) : le code n'est jamais stocke en clair, seul l'`otp_id` l'est (`codes_sms`).
-- Mode **test** (`SAKITOO_TEST_API_KEY`) : aucun SMS, aucun debit, code **000000**, et seuls les numeros de test sont acceptes (620 00 00 01 a 05, administrateur 123 45 67 89).
-- Mode **production** (`SAKITOO_LIVE_API_KEY`) : vrai SMS, verification aupres de Sakitoo, aucun code de contournement.
-- Sans cle configuree en developpement, un code local est genere et affiche a l'ecran (repli de developpement uniquement).
-- Inscription, connexion et recuperation de compte passent toutes par ce meme parcours.
+- Mode **test** (`SAKITOO_TEST_API_KEY`) : aucun SMS, aucun debit, code **000000** pour tout numero au format valide. Aucune liste locale de numeros n'est appliquee : Sakitoo seul accepte ou refuse le numero.
+- Mode **production** : verrouille. `definirMode` refuse le passage en production et `cleSakitoo` n'utilise que la cle `sk_test_` ; une cle `sk_live_` est bloquee.
+- Aucun repli local : sans cle de test, l'envoi echoue proprement.
+- Inscription, connexion et recuperation de compte passent toutes par ce meme parcours OTP, sans mot de passe utilisateur.
+- Seul le compte administrateur conserve un mot de passe (`ADMIN_PASSWORD` en production), demande apres l'OTP sur `/connexion-admin`.
 
 ### Chap Chap Pay — abonnements
 

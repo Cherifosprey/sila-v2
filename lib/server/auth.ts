@@ -5,21 +5,13 @@ import { pool } from './db'
 import { journaliser, modeIntegration } from './integrations'
 import { ErreurSakitoo, cleSakitoo, envoyerOtp, verifierOtp } from './sakitoo'
 
-// Authentification téléphone + code SMS + mot de passe.
+// Authentification téléphone + code SMS (OTP).
 // Les codes sont émis et vérifiés par Sakitoo SMS. En mode test, Sakitoo
 // n'envoie aucun SMS et accepte uniquement le code 000000 ; en production,
 // le vrai code reçu par SMS est vérifié auprès de Sakitoo. Aucun code de
-// contournement n'est accepté.
+// contournement n'est accepté. Le mot de passe ne concerne que le compte
+// administrateur du back-office.
 
-export const TELEPHONE_DEMO = '+224620000001'
-export const TELEPHONE_ADMIN = '+224123456789'
-const TELEPHONES_DEMO = new Set([
-  '+224620000001',
-  '+224620000002',
-  '+224620000003',
-  '+224620000004',
-  '+224620000005',
-])
 export const COOKIE_SESSION = 'sila_session'
 
 export type Offre = 'standard' | 'ultime' | 'pro' | 'data'
@@ -35,7 +27,6 @@ export type Compte = {
   offre: Offre
   role: Role
   statut: string
-  aMotDePasse: boolean
   inscritLe: string
   derniereConnexion: string | null
 }
@@ -61,13 +52,12 @@ type Ligne = {
   offre: Offre
   role: Role
   statut: string
-  a_mot_de_passe: boolean
   inscrit_le: Date
   derniere_connexion: Date | null
 }
 
 const COMPTE_SQL = `SELECT id, nom, telephone, commune, pays, ville, offre, role, statut,
-  mot_de_passe_hash IS NOT NULL AS a_mot_de_passe, inscrit_le, derniere_connexion FROM utilisateurs`
+  inscrit_le, derniere_connexion FROM utilisateurs`
 
 function versCompte(l: Ligne): Compte {
   return {
@@ -80,7 +70,6 @@ function versCompte(l: Ligne): Compte {
     offre: l.offre,
     role: l.role,
     statut: l.statut,
-    aMotDePasse: l.a_mot_de_passe,
     inscritLe: l.inscrit_le.toISOString(),
     derniereConnexion: l.derniere_connexion?.toISOString() ?? null,
   }
@@ -183,15 +172,10 @@ export async function exigerAdmin() {
   return compte?.role === 'admin' ? compte : null
 }
 
-/** Numéros de test autorisés quand l'intégration SMS tourne en mode test. */
-export function telephoneDeTest(telephone: string) {
-  return TELEPHONES_DEMO.has(telephone) || telephone === TELEPHONE_ADMIN
-}
-
 /**
  * Envoie un code par Sakitoo SMS.
- * - Mode test : Sakitoo n'envoie rien et accepte 000000 ; seuls les numéros de
- *   test sont acceptés, les comptes réels restent isolés.
+ * - Mode test : Sakitoo n'envoie rien et accepte 000000 pour tout numéro au
+ *   format valide ; aucune liste locale de numéros n'est appliquée.
  * - Mode production : vrai SMS, le code n'est jamais renvoyé à l'application.
  * - Sans clé configurée : échec propre, aucun repli local.
  */
@@ -214,11 +198,10 @@ export async function envoyerCode(telephone: string) {
     [telephone, otp.otp_id, mode, String(otp.expires_in || 300)],
   )
   await journaliser('sakitoo', 'envoi', 'succes', `Code envoyé (${mode}).`, { test: otp.test })
-  // En mode test, Sakitoo accepte le code 000000 ; il reste validé par Sakitoo.
-  return { code: mode === 'test' ? '000000' : undefined, mode }
+  return { mode }
 }
 
-/** Vérifie un code sans le consommer (la consommation a lieu après le mot de passe). */
+/** Vérifie un code sans le consommer (la consommation a lieu après validation). */
 export async function verifierCodeSms(telephone: string, code: string): Promise<string | null> {
   const { rows } = await pool.query<{
     id: string
@@ -255,20 +238,6 @@ export async function consommerCode(id: string) {
   await pool.query(`UPDATE codes_sms SET utilise = true WHERE id = $1`, [id])
 }
 
-export function motDePasseValide(motDePasse: string) {
-  return motDePasse.length >= 6 && motDePasse.length <= 72
-}
-
-export async function verifierMotDePasse(compteId: string, motDePasse: string) {
-  const { rows } = await pool.query(
-    `SELECT 1 FROM utilisateurs
-     WHERE id = $1 AND mot_de_passe_hash IS NOT NULL
-       AND mot_de_passe_hash = crypt($2, mot_de_passe_hash)`,
-    [compteId, motDePasse],
-  )
-  return rows.length > 0
-}
-
 export async function enregistrerConnexion(telephone: string, utilisateurId: string | null, reussie: boolean) {
   await pool.query(
     `INSERT INTO connexions (utilisateur_id, telephone, appareil, statut) VALUES ($1, $2, $3, $4)`,
@@ -276,13 +245,13 @@ export async function enregistrerConnexion(telephone: string, utilisateurId: str
   )
 }
 
-export async function creerCompte(telephone: string, motDePasse: string): Promise<Compte> {
+export async function creerCompte(telephone: string): Promise<Compte> {
   const { rows } = await pool.query<Ligne>(
-    `INSERT INTO utilisateurs (nom, telephone, pays, ville, offre, role, mot_de_passe_hash)
-     VALUES ('', $1, 'Guinée', 'Conakry', 'standard', 'utilisateur', crypt($2, gen_salt('bf')))
+    `INSERT INTO utilisateurs (nom, telephone, pays, ville, offre, role)
+     VALUES ('', $1, 'Guinée', 'Conakry', 'standard', 'utilisateur')
      RETURNING id, nom, telephone, commune, pays, ville, offre, role, statut,
-       mot_de_passe_hash IS NOT NULL AS a_mot_de_passe, inscrit_le, derniere_connexion`,
-    [telephone, motDePasse],
+       inscrit_le, derniere_connexion`,
+    [telephone],
   )
   return versCompte(rows[0])
 }

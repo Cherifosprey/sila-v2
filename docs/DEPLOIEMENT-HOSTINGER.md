@@ -112,12 +112,12 @@ worker permanent, aucune écriture disque au runtime.
 
 - `/` → accueil ; `/onboarding` → écran de connexion.
 - `/api/auth/session` → `{"connecte":false}` tant qu'on n'est pas connecté.
-- Connexion utilisateur (mode test Sakitoo) : `+224 620 00 00 01`, code
-  **000000**, mot de passe **sila2026** (le code s'affiche aussi à l'écran).
-  Comptes de test : `+224620000001` à `+224620000005`.
-- Connexion admin : `+224 123 45 67 89` + `ADMIN_PASSWORD`. Hors production et
-  en mode test, un code de test s'affiche à l'écran en second facteur. En
-  production, seul `ADMIN_PASSWORD` ouvre `/admin` (aucun code de test).
+- Connexion utilisateur (mode test Sakitoo) : n'importe quel numéro au format
+  valide, code **000000**, **aucun mot de passe**. Le bac à sable Sakitoo
+  n'envoie pas de SMS et n'applique pas de liste de numéros réservés.
+- Connexion admin : `+224 123 45 67 89`, code OTP Sakitoo (**000000** en mode
+  test) **puis** `ADMIN_PASSWORD`. Le numéro et le code seuls ne donnent jamais
+  accès au back-office.
 
 ### Environnement de recette
 

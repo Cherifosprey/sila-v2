@@ -17,7 +17,7 @@ export function SuppressionCompte() {
   const [etape, setEtape] = useState<Etape>('ferme')
   const [code, setCode] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [codeSimule, setCodeSimule] = useState<string | null>(null)
+  const [modeTest, setModeTest] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
 
@@ -28,7 +28,7 @@ export function SuppressionCompte() {
     setEtape('ferme')
     setCode('')
     setConfirmation('')
-    setCodeSimule(null)
+    setModeTest(false)
     setErreur(null)
   }
 
@@ -37,12 +37,12 @@ export function SuppressionCompte() {
     setOccupe(true)
     try {
       const r = await fetch('/api/auth/compte/suppression', { method: 'POST' })
-      const d = (await r.json().catch(() => ({}))) as { erreur?: string; codeSimule?: string }
+      const d = (await r.json().catch(() => ({}))) as { erreur?: string; mode?: 'test' | 'production' }
       if (!r.ok) {
         setErreur(d.erreur ?? 'Envoi du code impossible.')
         return
       }
-      setCodeSimule(d.codeSimule ?? null)
+      setModeTest(d.mode === 'test')
       setEtape('code')
     } catch {
       setErreur('Connexion impossible. Vérifiez votre réseau.')
@@ -121,9 +121,9 @@ export function SuppressionCompte() {
 
       {etape === 'code' && (
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/40 p-3">
-          {codeSimule && (
+          {modeTest && (
             <p className="rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary">
-              Mode test : code {codeSimule}
+              Mode test Sakitoo : code 000000
             </p>
           )}
           <label className="flex flex-col gap-1 text-sm font-semibold">

@@ -2,40 +2,38 @@
 
 ## 1. Compte de démonstration
 
-L'authentification SILA se fait par **numéro de téléphone + code SMS**, puis mot de passe.
-
-Un compte de revue doit être créé avant la soumission :
+L'authentification SILA se fait par **numéro de téléphone + code OTP**, sans mot de passe.
+Un compte de revue se crée directement dans l'application avec le numéro de l'éditeur.
 
 | Champ | Valeur |
 | --- | --- |
-| Numéro | à créer par l'éditeur (ex. `+224620000001`) |
-| Mot de passe | à définir par l'éditeur (6 caractères minimum) |
-| Code SMS | dépend du mode Sakitoo (voir §2) |
+| Numéro | n'importe quel numéro au format valide |
+| Mot de passe | aucun (l'OTP remplace le mot de passe) |
+| Code OTP | `000000` en mode test Sakitoo (voir §2) |
 
-**Ne jamais placer le mot de passe dans le dépôt.** Il se saisit dans les notes de
-revue d'App Store Connect et dans « Accès à l'application » de la Play Console.
+Aucun mot de passe utilisateur n'est à fournir ni à conserver dans le dépôt.
 
-## 2. Code SMS pendant la revue
+## 2. Code OTP pendant la revue
 
-Le mode test Sakitoo n'envoie aucun SMS et accepte le code `000000` pour les numéros
-de test (`+224620000001` à `+224620000005`, `+224123456789`). En mode production, un
-vrai SMS est envoyé et aucun code de contournement n'existe.
+Le mode test Sakitoo n'envoie aucun SMS et accepte le code `000000` pour tout numéro
+au format valide. En mode production, un vrai SMS est envoyé et aucun code de
+contournement n'existe.
 
-Pour la revue, deux options :
+Pour la revue :
 
-1. **Recommandé** — activer temporairement le mode test Sakitoo
+1. Activer temporairement le mode test Sakitoo
    (`Administration → Intégrations API`, ou `SAKITOO_MODE=test`) et indiquer dans les
-   notes : « Compte de démonstration : +224620000001, code SMS 000000, mot de passe
-   fourni. Le mode SMS de démonstration est actif uniquement pendant la revue. »
-2. Fournir un numéro réel joignable par l'équipe de revue (déconseillé : les
-   validateurs Apple sont aux États-Unis).
+   notes : « Inscription et connexion par numéro + code OTP 000000. Aucun mot de
+   passe. Le mode SMS de démonstration est actif uniquement pendant la revue. »
+2. Le compte administrateur (`+224123456789`) exige en plus le mot de passe
+   administrateur, fourni séparément dans les notes de revue.
 
 Après la revue, repasser Sakitoo en production.
 
 ## 3. Parcours à vérifier
 
 1. Ouverture : splash SILA puis accueil.
-2. Onboarding : pays, numéro, code, mot de passe.
+2. Onboarding : pays, numéro, code OTP, profil, véhicule, localisation, offre.
 3. Accueil : cartes Trafic et Axes, planificateur de trajet.
 4. Trafic : carte, filtres, état des axes.
 5. Axes : liste, détail, prévisions.

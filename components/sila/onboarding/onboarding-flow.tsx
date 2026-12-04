@@ -35,8 +35,8 @@ const SLIDES = [
 
 const SPLASH_MS = 2200
 
-const STEPS = ['pays', 'telephone', 'code', 'motdepasse', 'profil', 'vehicule', 'localisation', 'abonnement'] as const
-const STEPS_CONNEXION = ['telephone', 'code', 'motdepasse'] as const
+const STEPS = ['pays', 'telephone', 'code', 'profil', 'vehicule', 'localisation', 'abonnement'] as const
+const STEPS_CONNEXION = ['telephone', 'code'] as const
 type Step = 'splash' | 'intro' | (typeof STEPS)[number]
 type Mode = 'inscription' | 'connexion'
 
@@ -58,9 +58,7 @@ export function OnboardingFlow() {
   const pays = PAYS.find((p) => p.id === paysId) ?? PAYS[0]
   const [telephone, setTelephone] = useState('')
   const [code, setCode] = useState('')
-  const [codeSimule, setCodeSimule] = useState('')
-  const [motDePasse, setMotDePasse] = useState('')
-  const [confirmation, setConfirmation] = useState('')
+  const [modeTest, setModeTest] = useState(false)
   const [envoi, setEnvoi] = useState(false)
   const [prenom, setPrenom] = useState('')
   const [nom, setNom] = useState('')
@@ -89,8 +87,6 @@ export function OnboardingFlow() {
   const demarrer = (m: Mode) => {
     setMode(m)
     setCode('')
-    setMotDePasse('')
-    setConfirmation('')
     go(m === 'connexion' ? 'telephone' : 'pays')
   }
 
@@ -103,7 +99,7 @@ export function OnboardingFlow() {
       setErreur(r.erreur ?? 'Envoi du code impossible.')
       return
     }
-    setCodeSimule(r.codeSimule ?? '')
+    setModeTest(r.mode === 'test')
     setCode('')
     go('code')
   }
@@ -117,37 +113,7 @@ export function OnboardingFlow() {
       setErreur(r.erreur ?? 'Code incorrect. Réessayez.')
       return
     }
-    if (r.motDePasseRequis) {
-      setMotDePasse('')
-      setConfirmation('')
-      go('motdepasse')
-      return
-    }
-    if (mode === 'connexion' || r.demo) {
-      router.replace('/')
-      return
-    }
-    go('profil')
-  }
-
-  const validerMotDePasse = async () => {
-    setErreur('')
-    if (motDePasse.length < 6) {
-      setErreur('Le mot de passe doit contenir au moins 6 caractères.')
-      return
-    }
-    if (mode === 'inscription' && motDePasse !== confirmation) {
-      setErreur('Les deux mots de passe ne correspondent pas.')
-      return
-    }
-    setEnvoi(true)
-    const r = await seConnecter(telephone, code, mode, motDePasse)
-    setEnvoi(false)
-    if (!r.ok) {
-      setErreur(r.erreur ?? 'Connexion impossible. Réessayez.')
-      return
-    }
-    if (mode === 'connexion' || r.demo) {
+    if (mode === 'connexion') {
       router.replace('/')
       return
     }
@@ -346,10 +312,10 @@ export function OnboardingFlow() {
         {step === 'code' && (
           <>
             <StepTitle title="Entrez le code reçu" text={`Code envoyé au ${pays.indicatif} ${telephone}.`} />
-            {codeSimule ? (
+            {modeTest ? (
               <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
-                Mode test : aucun SMS envoyé, le code est{' '}
-                <strong className="font-bold tracking-wider">{codeSimule}</strong>.
+                Mode test Sakitoo : aucun SMS envoyé, le code est{' '}
+                <strong className="font-bold tracking-wider">000000</strong>.
               </p>
             ) : (
               <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground">
@@ -371,46 +337,6 @@ export function OnboardingFlow() {
             <button type="button" onClick={envoyerCode} className="min-h-11 self-start text-sm font-semibold text-primary">
               Renvoyer le code
             </button>
-          </>
-        )}
-
-        {step === 'motdepasse' && (
-          <>
-            <StepTitle
-              title={mode === 'inscription' ? 'Choisissez un mot de passe' : 'Votre mot de passe'}
-              text="Ce mot de passe protège votre compte en plus du code SMS. Ne le communiquez à personne."
-            />
-            <div className="flex flex-col gap-3">
-              <TextField
-                label="Mot de passe"
-                value={motDePasse}
-                onChange={(v) => {
-                  setErreur('')
-                  setMotDePasse(v)
-                }}
-                type="password"
-                autoComplete={mode === 'inscription' ? 'new-password' : 'current-password'}
-                autoFocus
-                placeholder="6 caractères minimum"
-              />
-              {mode === 'inscription' && (
-                <TextField
-                  label="Confirmer le mot de passe"
-                  value={confirmation}
-                  onChange={(v) => {
-                    setErreur('')
-                    setConfirmation(v)
-                  }}
-                  type="password"
-                  autoComplete="new-password"
-                />
-              )}
-            </div>
-            {erreur && (
-              <p className="text-sm font-medium text-destructive" role="alert">
-                {erreur}
-              </p>
-            )}
           </>
         )}
 
@@ -502,11 +428,6 @@ export function OnboardingFlow() {
         {step === 'code' && (
           <PrimaryButton disabled={code.length < 4 || envoi} onClick={verifierCode}>
             Continuer
-          </PrimaryButton>
-        )}
-        {step === 'motdepasse' && (
-          <PrimaryButton disabled={motDePasse.length < 6 || envoi} onClick={validerMotDePasse}>
-            {envoi ? 'Connexion…' : mode === 'connexion' ? 'Me connecter' : 'Créer mon compte'}
           </PrimaryButton>
         )}
         {step === 'profil' && (

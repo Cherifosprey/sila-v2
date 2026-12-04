@@ -5,9 +5,9 @@
 -- (colonnes déjà présentes, et le seed ne s'exécute que si la table est vide).
 --
 -- Connexion de test :
---   • Utilisateur      : code SMS 123456 (comptes +224620000001 à +224620000005)
---   • Administrateur   : code SMS 9999 sur +224123456789, ou mot de passe 999999
---                        sur /connexion-admin
+--   • Utilisateur      : numéro + code OTP Sakitoo (000000 en mode test), sans mot de passe.
+--   • Administrateur   : +224123456789, code OTP Sakitoo puis mot de passe 999999
+--                        hors production (ADMIN_PASSWORD en production).
 
 BEGIN;
 
@@ -26,12 +26,7 @@ INSERT INTO utilisateurs (nom, telephone, commune, offre, role, pays, ville, mot
 SELECT v.nom, v.telephone, v.commune, v.offre, v.role, v.pays, v.ville,
        crypt(v.mot_de_passe, gen_salt('bf'))
 FROM (VALUES
-  ('Administrateur Sila', '+224123456789', 'Kaloum', 'pro'::offre, 'admin'::role_utilisateur, 'Guinée', 'Conakry', '999999'),
-  ('Mamadou Diallo',      '+224620000001', 'Kaloum', 'standard'::offre, 'utilisateur'::role_utilisateur, 'Guinée', 'Conakry', 'sila2026'),
-  ('Fatoumata Bah',       '+224620000002', 'Dixinn', 'ultime'::offre,   'utilisateur'::role_utilisateur, 'Guinée', 'Conakry', 'sila2026'),
-  ('Alpha Camara',        '+224620000003', 'Matoto', 'pro'::offre,      'utilisateur'::role_utilisateur, 'Guinée', 'Conakry', 'sila2026'),
-  ('Sékou Barry',         '+224620000004', 'Ratoma', 'pro'::offre,      'utilisateur'::role_utilisateur, 'Guinée', 'Conakry', 'sila2026'),
-  ('Mariama Sow',         '+224620000005', 'Matam',  'data'::offre,     'utilisateur'::role_utilisateur, 'Guinée', 'Conakry', 'sila2026')
+  ('Administrateur Sila', '+224123456789', 'Kaloum', 'pro'::offre, 'admin'::role_utilisateur, 'Guinée', 'Conakry', '999999')
 ) AS v(nom, telephone, commune, offre, role, pays, ville, mot_de_passe)
 WHERE NOT EXISTS (SELECT 1 FROM utilisateurs);
 
