@@ -47,12 +47,19 @@ worker permanent, aucune écriture disque au runtime.
 
    | Étape | Commande |
    | --- | --- |
-   | Install | `npx pnpm@12.3.4 install` |
+   | Install | `NODE_ENV=development npx pnpm@12.3.4 install --frozen-lockfile` |
    | Build | `npx pnpm@12.3.4 build` |
    | Start | `npx pnpm@12.3.4 start` |
 
-   Node **22**. Si `pnpm` est reconnu par l'hébergeur, `pnpm install` /
-   `pnpm build` / `pnpm start` suffisent.
+   Garder Node **20** (20.9 minimum requis par Next.js) et le gestionnaire
+   **pnpm**, à la racine du dépôt (`.`), pas dans `mobile/`. La version pnpm
+   est fixée dans `package.json`. `NODE_ENV=development` s'applique uniquement
+   à la commande d'installation pour inclure TypeScript et les déclarations
+   de types, même si l'hébergeur définit normalement `NODE_ENV=production` ;
+   ne pas changer la valeur de production du serveur. `--frozen-lockfile`
+   conserve les versions validées. Ne pas utiliser `--prod=false`, rejeté par
+   pnpm 12.3.4. Si `pnpm` est déjà reconnu à la bonne version, le préfixe
+   `npx pnpm@12.3.4` peut être remplacé par `pnpm`.
 
 4. **Build Webpack obligatoire** : la glibc de Hostinger est trop ancienne pour
    les binaires natifs de Next (`GLIBC_2.29 not found`), donc Turbopack ne
@@ -122,6 +129,38 @@ webhooks de paiement signés (`/api/paiements/webhook`,
 joignables, leur authenticité étant vérifiée par signature. Les variables sont
 sans effet si `RECETTE_PROTECTION` n'est pas exactement `1` : sur le site public,
 retirer cette variable (ou la laisser vide).
+
+---
+
+### Si le build signale encore `mobile/capacitor.config.ts` / `TS2307`
+
+Le projet web et la coquille Capacitor ont des dépendances séparées. Le
+`tsconfig.json` racine doit exclure `mobile`, en plus de `node_modules` et
+`scripts`. Ne pas installer `@capacitor/cli` à la racine et ne pas désactiver
+la vérification TypeScript : les dépendances natives restent dans `mobile/`.
+
+1. Vérifier la **branche et la révision du déploiement** : le premier correctif
+   est le commit `52c85e8` de la PR nº 3 (`env-vars-list` → `main`). Tant que
+   cette PR n'est pas fusionnée, un déploiement de `main` ne contient pas ce
+   correctif. Après fusion, redéployer la révision qui le contient.
+2. Confirmer que le `tsconfig.json` de **cette révision** contient bien
+   `"exclude": ["node_modules", "scripts", "mobile"]` et qu'aucun import du
+   projet web ne pointe vers `mobile/` (un import explicite contourne `exclude`).
+3. Si l'erreur persiste avec la bonne révision, relancer une compilation propre
+   sans réutiliser `.next/` ni `tsconfig.tsbuildinfo`. Ce sont des caches de
+   compilation, pas des données applicatives. Ne pas supprimer la base ni
+   régénérer les fichiers de verrouillage.
+
+Le workflow `.github/workflows/web.yml` vérifie chaque PR et chaque mise à jour
+sur `main` avec Node 20 et pnpm : installation web seule, absence de fichiers
+mobiles dans le programme TypeScript, vérification des types sans cache, puis
+`next build --webpack`. Il n'installe pas les dépendances de `mobile/` et
+n'utilise aucun secret de production. Les builds Android et iOS gardent leurs
+propres workflows et leurs versions d'outils.
+
+Les avertissements de chargement SWC liés à `GLIBC_2.29` ne sont pas la cause
+de `TS2307` lorsque Next.js poursuit le build avec ses liaisons WASM. Corriger
+l'erreur fatale effective du journal, sans changer Node ou pnpm pour ce motif.
 
 ---
 
