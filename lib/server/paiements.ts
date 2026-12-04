@@ -192,6 +192,16 @@ async function activer(paiement: Paiement, moyen: string | null, referenceCcp: s
 
     await client.query(`UPDATE utilisateurs SET offre = $2 WHERE id = $1`, [actuel.utilisateur_id, actuel.offre])
 
+    // Offre Flotte Pro : l'abonnement de l'entreprise suit le paiement confirmé.
+    // Un paiement ne vaut pas validation administrative (statut « en-attente-verification »).
+    if (actuel.offre === 'pro') {
+      await client.query('SELECT flotte_activer_abonnement($1, $2, $3)', [
+        actuel.utilisateur_id,
+        DUREE_ABONNEMENT_JOURS,
+        actuel.reference_interne,
+      ])
+    }
+
     await client.query(
       `INSERT INTO evenements (utilisateur_id, action, detail) VALUES ($1, 'Paiement', $2)`,
       [actuel.utilisateur_id, `Abonnement ${OFFRE_LABEL[actuel.offre]} payé (${actuel.reference_interne})`],

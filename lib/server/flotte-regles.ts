@@ -122,6 +122,7 @@ export function validerDemande(body: Record<string, unknown>, categories: string
 
 export type EntrepriseSaisie = {
   nom: string
+  nomCommercial: string
   telephone: string
   email: string
   ville: string
@@ -129,14 +130,38 @@ export type EntrepriseSaisie = {
   zones: string[]
   marchandises: string[]
   categories: string[]
+  secteur: string
+  adresse: string
+  pays: string
+  lat: number | null
+  lng: number | null
+  whatsapp: string
+  siteWeb: string
+  responsableNom: string
+  responsableFonction: string
+  responsableEmail: string
+  rccm: string
+  nif: string
+  formeJuridique: string
+  capacite: string
+  nombreVehicules: number | null
+  disponibilites: string
 }
 
 const liste = (v: unknown, autorises: string[]) =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && autorises.includes(x)))] : []
 
+const coordonnee = (v: unknown, min: number, max: number, champ: string) => {
+  if (v === '' || v == null) return null
+  const n = Number(v)
+  if (!Number.isFinite(n) || n < min || n > max) throw new ErreurFlotte(`${champ} invalide.`)
+  return n
+}
+
 export function validerEntreprise(body: Record<string, unknown>, categories: string[]): EntrepriseSaisie {
   const e: EntrepriseSaisie = {
     nom: txt(body.nom, 120),
+    nomCommercial: txt(body.nomCommercial, 120),
     telephone: txt(body.telephone, 30),
     email: txt(body.email, 120),
     ville: txt(body.ville, 80),
@@ -144,10 +169,28 @@ export function validerEntreprise(body: Record<string, unknown>, categories: str
     zones: liste(body.zones, ZONES_FLOTTE),
     marchandises: liste(body.marchandises, CATEGORIES_MARCHANDISE),
     categories: liste(body.categories, categories),
+    secteur: txt(body.secteur, 80),
+    adresse: txt(body.adresse, 200),
+    pays: txt(body.pays, 80) || 'Guinée',
+    lat: coordonnee(body.lat, -90, 90, 'Latitude'),
+    lng: coordonnee(body.lng, -180, 180, 'Longitude'),
+    whatsapp: txt(body.whatsapp, 30),
+    siteWeb: txt(body.siteWeb, 200),
+    responsableNom: txt(body.responsableNom, 120),
+    responsableFonction: txt(body.responsableFonction, 80),
+    responsableEmail: txt(body.responsableEmail, 120),
+    rccm: txt(body.rccm, 60),
+    nif: txt(body.nif, 60),
+    formeJuridique: txt(body.formeJuridique, 80),
+    capacite: txt(body.capacite, 120),
+    nombreVehicules: entier(body.nombreVehicules, 0, 10_000, 'Nombre de véhicules'),
+    disponibilites: txt(body.disponibilites, 300),
   }
-  if (e.nom.length < 2) throw new ErreurFlotte('Nom de l’entreprise requis.')
+  if (e.nom.length < 2) throw new ErreurFlotte('Raison sociale requise.')
   if (e.telephone.replace(/\D/g, '').length < 8) throw new ErreurFlotte('Téléphone de l’entreprise invalide.')
   if (e.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email)) throw new ErreurFlotte('E-mail invalide.')
+  if (e.responsableEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.responsableEmail)) throw new ErreurFlotte('E-mail du responsable invalide.')
+  if (e.siteWeb && !/^https?:\/\/[^\s]+$/i.test(e.siteWeb)) throw new ErreurFlotte('Adresse du site web invalide.')
   return e
 }
 

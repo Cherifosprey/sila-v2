@@ -413,8 +413,15 @@ export async function getFlottes() {
       demandes: string
       traitees: string
       abonnement: string | null
+      statut_verification: string
+      motif_statut: string | null
+      rccm: string | null
+      nif: string | null
+      responsable_nom: string | null
+      whatsapp: string | null
     }>(
       `SELECT e.id, e.nom, e.telephone, e.ville, e.created_at, u.nom AS proprietaire,
+              e.statut_verification, e.motif_statut, e.rccm, e.nif, e.responsable_nom, e.whatsapp,
               (SELECT count(*) FROM flotte_vehicules v WHERE v.entreprise_id = e.id AND v.supprime_le IS NULL) AS vehicules,
               (SELECT count(*) FROM transport_demandes d WHERE d.entreprise_id = e.id) AS demandes,
               (SELECT count(*) FROM transport_demandes d WHERE d.entreprise_id = e.id AND d.statut IN ('acceptee', 'terminee')) AS traitees,
@@ -437,10 +444,16 @@ export async function getFlottes() {
     ville: e.ville ?? '—',
     vehicules: Number(e.vehicules),
     abonnement: e.abonnement === 'actif' ? 'actif' : 'expire',
-    statut: 'active',
+    statut: e.statut_verification === 'suspendue' || e.statut_verification === 'refusee' ? 'suspendue' : 'active',
     inscritLe: e.created_at.toISOString(),
     demandes: Number(e.demandes),
     traitees: Number(e.traitees),
+    statutVerification: e.statut_verification,
+    motif: e.motif_statut,
+    rccm: e.rccm,
+    nif: e.nif,
+    responsable: e.responsable_nom,
+    whatsapp: e.whatsapp,
   }))
 
   const demandesListe: DemandeTransport[] = demandes.rows.map((d) => ({

@@ -320,8 +320,10 @@ const memoireStore: FlotteStore = {
   async enregistrerEntreprise(uid, saisie) {
     const m = memoire()
     const e = monEntreprise(m, uid)
-    if (e) Object.assign(e, saisie)
-    else m.entreprises.push({ ...saisie, id: randomUUID(), proprietaireId: uid, abonnement: null })
+    const dossier = !!(saisie.responsableNom && saisie.rccm && saisie.nif)
+    const statut = dossier ? (actif(e?.abonnement ?? null) ? 'en-attente-verification' : 'en-attente-paiement') : 'inscription-incomplete'
+    if (e) Object.assign(e, saisie, { statutVerification: statut })
+    else m.entreprises.push({ ...saisie, id: randomUUID(), proprietaireId: uid, abonnement: null, statutVerification: statut })
   },
 
   async activerAbonnement(uid, jours) {
@@ -330,6 +332,7 @@ const memoireStore: FlotteStore = {
     const debut = actif(e.abonnement) ? new Date(e.abonnement!.fin) : new Date()
     const fin = new Date(debut.getTime() + jours * 86_400_000)
     e.abonnement = { statut: 'actif', debut: e.abonnement && actif(e.abonnement) ? e.abonnement.debut : now(), fin: fin.toISOString(), actif: true }
+    if (e.responsableNom && e.rccm && e.nif && e.statutVerification !== 'validee') e.statutVerification = 'en-attente-verification'
   },
 
   async demandePro(uid, id) {

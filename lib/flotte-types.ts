@@ -74,6 +74,25 @@ export type HistoriqueEntree = {
   createdAt: string
 }
 
+export type StatutVerification =
+  | 'inscription-incomplete'
+  | 'en-attente-paiement'
+  | 'en-attente-verification'
+  | 'informations-demandees'
+  | 'validee'
+  | 'refusee'
+  | 'suspendue'
+
+export const STATUTS_VERIFICATION: Record<StatutVerification, { label: string; ton: 'gris' | 'orange' | 'bleu' | 'vert' | 'rouge'; aide: string }> = {
+  'inscription-incomplete': { label: 'Inscription incomplète', ton: 'gris', aide: 'Complétez votre dossier professionnel.' },
+  'en-attente-paiement': { label: 'En attente de paiement', ton: 'orange', aide: 'Réglez l’abonnement Flotte Pro pour transmettre votre dossier.' },
+  'en-attente-verification': { label: 'En attente de vérification', ton: 'bleu', aide: 'Votre dossier est transmis à l’administration Sila.' },
+  'informations-demandees': { label: 'Informations complémentaires demandées', ton: 'orange', aide: 'L’administration attend des précisions ou des documents.' },
+  validee: { label: 'Entreprise validée', ton: 'vert', aide: 'Vous pouvez recevoir les demandes de transport.' },
+  refusee: { label: 'Entreprise refusée', ton: 'rouge', aide: 'Contactez le support Sila pour connaître le motif.' },
+  suspendue: { label: 'Entreprise suspendue', ton: 'rouge', aide: 'Votre accès est limité jusqu’à réactivation par l’administration.' },
+}
+
 export type Entreprise = {
   id: string
   nom: string
@@ -84,9 +103,44 @@ export type Entreprise = {
   zones: string[]
   marchandises: string[]
   categories: string[]
+  nomCommercial?: string | null
+  secteur?: string | null
+  adresse?: string | null
+  pays?: string | null
+  lat?: number | null
+  lng?: number | null
+  whatsapp?: string | null
+  siteWeb?: string | null
+  responsableNom?: string | null
+  responsableFonction?: string | null
+  responsableEmail?: string | null
+  rccm?: string | null
+  nif?: string | null
+  formeJuridique?: string | null
+  capacite?: string | null
+  nombreVehicules?: number | null
+  disponibilites?: string | null
+  statutVerification?: StatutVerification
+  motifStatut?: string | null
+  verifieLe?: string | null
 }
 
-export type EntreprisePublique = Omit<Entreprise, 'email'>
+export type EntreprisePublique = Omit<Entreprise, 'email'> & { whatsapp?: string | null; siteWeb?: string | null }
+
+/** Entreprise réellement référencée mais non inscrite : coordonnées seulement. */
+export type EntrepriseReferencee = {
+  id: string
+  nom: string
+  ville: string | null
+  quartier: string | null
+  adresse: string | null
+  telephone: string | null
+  whatsapp: string | null
+  description: string | null
+  source: string
+  sourceUrl: string | null
+  verifieLe: string | null
+}
 
 export type Abonnement = { statut: 'actif' | 'expire' | 'annule'; debut: string; fin: string; actif: boolean }
 

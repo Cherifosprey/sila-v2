@@ -3,14 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { ThemeProvider } from 'next-themes'
 import type { PlanId, Vehicule } from '@/lib/sila-data'
-import {
-  DEMO_DEMANDES_TRANSPORT,
-  DEMO_TRANSPORTEURS,
-  MOI,
-  type DemandeStatut,
-  type DemandeTransport,
-  type Transporteur,
-} from '@/lib/sila-flotte'
+import { MOI, type DemandeStatut, type DemandeTransport, type Transporteur } from '@/lib/sila-flotte'
 
 export const MON_TRANSPORTEUR_ID = 't-moi'
 
@@ -135,7 +128,8 @@ const DEFAULT_SESSION: Session = {
   activeVehiculeId: '',
   entreprise: null,
   monTransporteur: null,
-  demandesTransport: DEMO_DEMANDES_TRANSPORT,
+  // Un nouveau compte démarre à zéro : aucune activité fictive n'est rattachée.
+  demandesTransport: [],
 }
 
 const telephoneNational = (telephone: string) => {
@@ -361,7 +355,7 @@ export function SilaProvider({ children }: { children: React.ReactNode }) {
       entreprise: session.entreprise,
       activerPro,
       rafraichir,
-      transporteurs: session.monTransporteur ? [session.monTransporteur, ...DEMO_TRANSPORTEURS] : DEMO_TRANSPORTEURS,
+      transporteurs: session.monTransporteur ? [session.monTransporteur] : [],
       monTransporteur: session.monTransporteur,
       modifierMonTransporteur: (patch) =>
         setSession((s) => (s.monTransporteur ? { ...s, monTransporteur: { ...s.monTransporteur, ...patch } } : s)),

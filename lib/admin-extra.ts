@@ -108,6 +108,12 @@ export type Entreprise = {
   inscritLe: string
   demandes: number
   traitees: number
+  statutVerification: string
+  motif: string | null
+  rccm: string | null
+  nif: string | null
+  responsable: string | null
+  whatsapp: string | null
 }
 
 export type DemandeTransport = { id: string; entreprise: string; trajet: string; date: string; statut: 'traitee' | 'en-cours' | 'non-traitee' }
