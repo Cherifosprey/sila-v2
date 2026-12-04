@@ -110,13 +110,12 @@ type SilaState = {
   demanderCode: (
     telephone: string,
     mode: 'connexion' | 'inscription',
-  ) => Promise<{ ok: boolean; erreur?: string; codeSimule?: string }>
+  ) => Promise<{ ok: boolean; erreur?: string; mode?: 'test' | 'production' }>
   seConnecter: (
     telephone: string,
     code: string,
     mode?: 'connexion' | 'inscription',
-    motDePasse?: string,
-  ) => Promise<{ ok: boolean; erreur?: string; motDePasseRequis?: boolean; demo?: boolean }>
+  ) => Promise<{ ok: boolean; erreur?: string }>
   completeOnboarding: (data: {
     profil: Profil
     plan: PlanId
@@ -226,7 +225,7 @@ export function SilaProvider({ children }: { children: React.ReactNode }) {
       })
       const d = await r.json()
       return r.ok
-        ? { ok: true as const, codeSimule: d.codeSimule as string }
+        ? { ok: true as const, mode: d.mode as 'test' | 'production' }
         : { ok: false as const, erreur: d.erreur as string }
     } catch {
       return { ok: false as const, erreur: 'Connexion impossible. Vérifiez votre réseau.' }
@@ -234,23 +233,17 @@ export function SilaProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const seConnecter = useCallback(
-    async (
-      telephone: string,
-      code: string,
-      mode: 'connexion' | 'inscription' = 'connexion',
-      motDePasse?: string,
-    ) => {
+    async (telephone: string, code: string, mode: 'connexion' | 'inscription' = 'connexion') => {
       try {
         const r = await fetch('/api/auth/verifier', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ telephone, code, mode, motDePasse }),
+          body: JSON.stringify({ telephone, code, mode }),
         })
         const d = await r.json()
         if (!r.ok) return { ok: false as const, erreur: d.erreur as string }
-        if (d.motDePasseRequis) return { ok: true as const, motDePasseRequis: true }
         if (d.compte) appliquer(d.compte)
-        return { ok: true as const, demo: Boolean(d.demo) }
+        return { ok: true as const }
       } catch {
         return { ok: false as const, erreur: 'Connexion impossible. Vérifiez votre réseau.' }
       }

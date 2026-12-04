@@ -4,17 +4,15 @@ import {
   consommerCode,
   creerCompte,
   enregistrerConnexion,
-  motDePasseValide,
   normaliserTelephone,
   poserSession,
   utilisateurParTelephone,
   verifierCodeSms,
-  verifierMotDePasse,
   type Compte,
 } from '@/lib/server/auth'
 import { pool } from '@/lib/server/db'
 
-type Body = { telephone?: string; code?: string; mode?: string; motDePasse?: string }
+type Body = { telephone?: string; code?: string; mode?: string }
 
 async function ouvrirSession(compte: Compte, telephone: string, detail: string) {
   await enregistrerConnexion(telephone, compte.id, true)
@@ -28,19 +26,18 @@ async function ouvrirSession(compte: Compte, telephone: string, detail: string) 
   return chargerCompte(compte.id)
 }
 
+// Connexion et inscription par code SMS uniquement : le code est vérifié par
+// Sakitoo, puis la session est ouverte. Aucun mot de passe utilisateur.
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Body
   const telephone = normaliserTelephone(String(body.telephone ?? ''))
   const code = String(body.code ?? '').trim()
   const mode = body.mode === 'inscription' ? 'inscription' : 'connexion'
-  const motDePasse = String(body.motDePasse ?? '')
 
   if (!telephone || !code) {
     return NextResponse.json({ erreur: 'Numéro et code requis.' }, { status: 400 })
   }
 
-  // Le code est vérifié auprès de Sakitoo (ou localement en développement).
-  // Aucun code de contournement n'est accepté.
   const codeId = await verifierCodeSms(telephone, code)
   if (!codeId) {
     const compte = await utilisateurParTelephone(telephone)
@@ -57,21 +54,14 @@ export async function POST(req: Request) {
         { status: 409 },
       )
     }
-    if (!motDePasse) {
-      return NextResponse.json({ ok: true, motDePasseRequis: true, inscription: true })
-    }
-    if (!motDePasseValide(motDePasse)) {
-      return NextResponse.json({ erreur: 'Mot de passe : 6 caractères minimum.' }, { status: 400 })
-    }
-
-    const nouveau = await creerCompte(telephone, motDePasse)
+    const nouveau = await creerCompte(telephone)
     await consommerCode(codeId)
     await pool.query(`INSERT INTO evenements (utilisateur_id, action, detail) VALUES ($1, $2, $3)`, [
       nouveau.id,
       'Inscription',
       'Nouveau compte créé',
     ])
-    const complet = await ouvrirSession(nouveau, telephone, 'Connexion par code SMS et mot de passe')
+    const complet = await ouvrirSession(nouveau, telephone, 'Connexion par code SMS')
     return NextResponse.json({ ok: true, compte: complet })
   }
 
@@ -82,22 +72,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ erreur: 'Ce compte est suspendu. Contactez le support Sila.' }, { status: 403 })
   }
 
-  // Comptes sans mot de passe (anciens comptes) : le code SMS suffit.
-  if (!compte.aMotDePasse) {
-    await consommerCode(codeId)
-    const complet = await ouvrirSession(compte, telephone, 'Connexion par code SMS')
-    return NextResponse.json({ ok: true, compte: complet })
-  }
-
-  if (!motDePasse) {
-    return NextResponse.json({ ok: true, motDePasseRequis: true })
-  }
-  if (!(await verifierMotDePasse(compte.id, motDePasse))) {
-    await enregistrerConnexion(telephone, compte.id, false)
-    return NextResponse.json({ erreur: 'Mot de passe incorrect.' }, { status: 401 })
-  }
-
   await consommerCode(codeId)
-  const complet = await ouvrirSession(compte, telephone, 'Connexion par code SMS et mot de passe')
+  const complet = await ouvrirSession(compte, telephone, 'Connexion par code SMS')
   return NextResponse.json({ ok: true, compte: complet })
 }

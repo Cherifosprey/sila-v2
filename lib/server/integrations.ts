@@ -137,17 +137,18 @@ export async function statistiques(prestataire: Prestataire): Promise<Statistiqu
   ]
 }
 
-/** Change le mode d'un prestataire. Refusé en production tant qu'un test réussi n'existe pas. */
+/**
+ * Verrou de recette : SILA reste exclusivement en mode test. Aucun SMS réel,
+ * aucun paiement réel, aucune consommation de crédits. Le passage en production
+ * est refusé côté serveur tant que ce verrou n'est pas retiré volontairement.
+ */
 export async function definirMode(prestataire: Prestataire, mode: ModeIntegration, par: string) {
   const avant = await modeIntegration(prestataire)
 
   if (mode === 'production') {
-    const test = await dernierTest(prestataire)
-    if (!test?.ok || test.mode !== 'production') {
-      return {
-        ok: false as const,
-        erreur: 'Le mode production exige un test de connexion réussi avec la clé de production.',
-      }
+    return {
+      ok: false as const,
+      erreur: 'Les intégrations SILA sont verrouillées en mode test : aucun passage en production n’est autorisé.',
     }
   }
 

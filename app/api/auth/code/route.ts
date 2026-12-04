@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { envoyerCode, normaliserTelephone, telephoneDeTest, utilisateurParTelephone } from '@/lib/server/auth'
+import { envoyerCode, normaliserTelephone, utilisateurParTelephone } from '@/lib/server/auth'
 import { modeIntegration } from '@/lib/server/integrations'
 import { ErreurSakitoo } from '@/lib/server/sakitoo'
 
@@ -26,23 +26,14 @@ export async function POST(req: Request) {
     )
   }
 
-  // Mode test : Sakitoo n'envoie rien, seuls les comptes de test sont ouverts.
+  // Aucune liste locale de numéros : Sakitoo applique ses propres règles et
+  // refuse lui-même un numéro invalide, en test comme en production.
   const environnement = await modeIntegration('sakitoo')
-  if (environnement === 'test' && !telephoneDeTest(telephone)) {
-    return NextResponse.json(
-      {
-        erreur:
-          'Le service SMS est en mode test : utilisez un numéro de test (620 00 00 01 à 05) ou le compte administrateur.',
-      },
-      { status: 403 },
-    )
-  }
 
   try {
-    // En mode test, le code 000000 est renvoyé pour affichage. En production,
-    // aucun code n'est renvoyé : seul le SMS le contient.
-    const { code } = await envoyerCode(telephone)
-    return NextResponse.json({ ok: true, codeSimule: code, mode: environnement })
+    // Aucun code n'est renvoyé au navigateur : en test, Sakitoo accepte 000000.
+    await envoyerCode(telephone)
+    return NextResponse.json({ ok: true, mode: environnement })
   } catch (erreur) {
     const message = erreur instanceof Error ? erreur.message : 'Envoi du code impossible.'
     return NextResponse.json({ erreur: message }, { status: erreur instanceof ErreurSakitoo ? erreur.statut : 502 })

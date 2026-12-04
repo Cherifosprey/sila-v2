@@ -38,6 +38,9 @@ export type OperationChapchap = {
 }
 
 async function appel<T>(chemin: string, init?: RequestInit): Promise<T> {
+  if ((await modeIntegration('chapchap')) !== 'test') {
+    throw new Error('Chap Chap Pay est verrouillé en mode test : aucun paiement réel.')
+  }
   const cle = process.env.CHAPCHAP_API_KEY
   if (!cle) throw new Error('CHAPCHAP_API_KEY manquant')
 

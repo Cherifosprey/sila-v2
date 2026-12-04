@@ -19,8 +19,10 @@ export function clesSakitoo() {
   }
 }
 
+/** Clé de test uniquement : SILA est verrouillé en recette. */
 export function cleSakitoo(mode: ModeIntegration) {
-  return (mode === 'production' ? process.env.SAKITOO_LIVE_API_KEY : process.env.SAKITOO_TEST_API_KEY) || ''
+  if (mode !== 'test') return ''
+  return process.env.SAKITOO_TEST_API_KEY || ''
 }
 
 export class ErreurSakitoo extends Error {
@@ -39,9 +41,12 @@ type ReponseApi<T> = T & { success?: boolean; error?: string; code?: string; req
 async function appel<T>(chemin: string, mode: ModeIntegration, init: RequestInit = {}): Promise<ReponseApi<T>> {
   const cle = cleSakitoo(mode)
   if (!cle) {
+    throw new ErreurSakitoo('Sakitoo est verrouillé en mode test : clé de test absente.', 'CLE_ABSENTE', 503)
+  }
+  if (!cle.startsWith('sk_test_')) {
     throw new ErreurSakitoo(
-      mode === 'production' ? 'Clé Sakitoo de production absente.' : 'Clé Sakitoo de test absente.',
-      'CLE_ABSENTE',
+      'Clé Sakitoo de production détectée : utilisation bloquée.',
+      'CLE_PRODUCTION_BLOQUEE',
       503,
     )
   }

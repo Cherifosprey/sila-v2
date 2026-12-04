@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server'
 import { chargerCompte, identifiantSession } from '@/lib/server/auth'
 import { pool } from '@/lib/server/db'
 
-const PRIX: Record<string, number> = { standard: 0, ultime: 50_000, pro: 1_000_000, data: 0 }
-
 type VehiculeBody = { categorie?: string; marque?: string; modele?: string; annee?: number; usage?: string }
 
 export async function POST(req: Request) {
@@ -21,9 +19,8 @@ export async function POST(req: Request) {
   const complet = `${prenom} ${nom}`.trim()
   if (complet.length < 2) return NextResponse.json({ erreur: 'Nom requis.' }, { status: 400 })
 
-  const demande = body.plan && body.plan in PRIX ? body.plan : 'standard'
   // Une offre payante ne s'active jamais à l'inscription : elle passe par Chap Chap Pay.
-  const plan = PRIX[demande] > 0 ? 'standard' : demande
+  const plan = body.plan === 'data' ? 'data' : 'standard'
   const pays = (body.profil?.pays ?? 'Guinée').trim() || 'Guinée'
   const ville = (body.profil?.ville ?? 'Conakry').trim() || 'Conakry'
 
@@ -38,14 +35,6 @@ export async function POST(req: Request) {
       `INSERT INTO vehicules (utilisateur_id, categorie, marque, modele, annee, usage)
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [id, v.categorie ?? 'Automobile', v.marque, v.modele, v.annee ?? null, v.usage ?? 'Personnelle'],
-    )
-  }
-
-  if (plan !== 'standard') {
-    await pool.query(
-      `INSERT INTO abonnements (utilisateur_id, offre, statut, montant_gnf, fin)
-       VALUES ($1, $2, 'actif', $3, now() + interval '30 days')`,
-      [id, plan, PRIX[plan]],
     )
   }
 

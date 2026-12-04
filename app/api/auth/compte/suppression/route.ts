@@ -22,8 +22,8 @@ export async function POST() {
   }
 
   try {
-    const { code } = await envoyerCode(compte.telephone)
-    return NextResponse.json({ ok: true, codeSimule: code })
+    const { mode } = await envoyerCode(compte.telephone)
+    return NextResponse.json({ ok: true, mode })
   } catch (erreur) {
     const message = erreur instanceof Error ? erreur.message : 'Envoi du code impossible.'
     return NextResponse.json({ erreur: message }, { status: erreur instanceof ErreurSakitoo ? erreur.statut : 502 })

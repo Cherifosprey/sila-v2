@@ -42,7 +42,7 @@ export async function etatIntegrations(): Promise<EtatIntegrations> {
     parametres: [
       { label: 'URL de base', valeur: baseSakitoo() },
       { label: 'Code de test', valeur: '000000 (aucun SMS, aucun débit)' },
-      { label: 'Numéros de test', valeur: '620 00 00 01 à 05 · administrateur 123 45 67 89' },
+      { label: 'Numéros de test', valeur: 'tout numéro au format valide (règles du bac à sable Sakitoo)' },
       { label: 'Durée d’un code', valeur: '5 minutes · 5 essais' },
       { label: 'Clé utilisée', valeur: modeSakitoo === 'production' ? 'SAKITOO_LIVE_API_KEY' : 'SAKITOO_TEST_API_KEY' },
     ],

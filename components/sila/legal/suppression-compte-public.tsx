@@ -15,7 +15,7 @@ export function SuppressionComptePublic() {
   const [telephone, setTelephone] = useState('')
   const [code, setCode] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [codeSimule, setCodeSimule] = useState<string | null>(null)
+  const [modeTest, setModeTest] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
 
@@ -29,12 +29,12 @@ export function SuppressionComptePublic() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ telephone }),
       })
-      const d = (await r.json().catch(() => ({}))) as { erreur?: string; codeSimule?: string }
+      const d = (await r.json().catch(() => ({}))) as { erreur?: string; mode?: 'test' | 'production' }
       if (!r.ok) {
         setErreur(d.erreur ?? 'Envoi du code impossible.')
         return
       }
-      setCodeSimule(d.codeSimule ?? null)
+      setModeTest(d.mode === 'test')
       setEtape('code')
     } catch {
       setErreur('Connexion impossible. Vérifiez votre réseau.')
@@ -106,9 +106,9 @@ export function SuppressionComptePublic() {
 
       {etape === 'code' && (
         <>
-          {codeSimule && (
+          {modeTest && (
             <p className="rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary">
-              Mode test : code {codeSimule}
+              Mode test Sakitoo : code 000000
             </p>
           )}
           <label className="flex flex-col gap-1 text-sm font-semibold">

@@ -5,13 +5,15 @@ import { useRouter } from 'next/navigation'
 import { ShieldCheck } from 'lucide-react'
 import { PrimaryButton, SilaLogo } from '@/components/sila/primitives'
 
+// Connexion administrateur en deux facteurs : code OTP envoyé par Sakitoo,
+// puis mot de passe administrateur. Le numéro seul ne donne jamais accès.
 export function ConnexionAdminForm() {
   const router = useRouter()
   const [telephone, setTelephone] = useState('')
   const [motDePasse, setMotDePasse] = useState('')
   const [code, setCode] = useState('')
-  const [codeTest, setCodeTest] = useState('')
   const [otpRequis, setOtpRequis] = useState(false)
+  const [modeTest, setModeTest] = useState(false)
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
 
@@ -33,7 +35,7 @@ export function ConnexionAdminForm() {
       }
       if (d.otpRequis) {
         setOtpRequis(true)
-        setCodeTest(d.codeTest ?? '')
+        setModeTest(d.mode === 'test')
         setCode('')
         setEnvoi(false)
         return
@@ -55,7 +57,7 @@ export function ConnexionAdminForm() {
           </span>
           <h1 className="text-2xl font-extrabold">Espace administrateur</h1>
           <p className="text-sm text-muted-foreground">
-            {otpRequis ? 'Saisissez le code de test à 6 chiffres.' : 'Numéro administrateur et mot de passe.'}
+            {otpRequis ? 'Saisissez le code reçu, puis votre mot de passe.' : 'Numéro administrateur.'}
           </p>
         </div>
 
@@ -73,39 +75,40 @@ export function ConnexionAdminForm() {
           />
         </label>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Mot de passe</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={motDePasse}
-            onChange={(e) => setMotDePasse(e.target.value)}
-            disabled={otpRequis}
-            placeholder="••••••"
-            className="min-h-14 rounded-2xl bg-background px-4 text-base shadow-soft outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
-          />
-        </label>
-
         {otpRequis && (
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold">Code de test</span>
-            <input
-              autoFocus
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="000000"
-              className="min-h-14 rounded-2xl bg-background px-4 text-base tracking-[0.3em] shadow-soft outline-none focus:ring-2 focus:ring-primary"
-            />
-          </label>
-        )}
+          <>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold">Code reçu par SMS</span>
+              <input
+                autoFocus
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="000000"
+                className="min-h-14 rounded-2xl bg-background px-4 text-base tracking-[0.3em] shadow-soft outline-none focus:ring-2 focus:ring-primary"
+              />
+            </label>
 
-        {otpRequis && codeTest && (
-          <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-primary">
-            Mode test : code généré par le serveur <strong className="tracking-wider">{codeTest}</strong>, valable
-            10 minutes.
-          </p>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold">Mot de passe administrateur</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={motDePasse}
+                onChange={(e) => setMotDePasse(e.target.value)}
+                placeholder="••••••"
+                className="min-h-14 rounded-2xl bg-background px-4 text-base shadow-soft outline-none focus:ring-2 focus:ring-primary"
+              />
+            </label>
+
+            {modeTest && (
+              <p className="rounded-2xl bg-accent px-4 py-3 text-sm text-primary">
+                Mode test Sakitoo : aucun SMS envoyé, le code est <strong className="tracking-wider">000000</strong>.
+                Le mot de passe administrateur reste obligatoire.
+              </p>
+            )}
+          </>
         )}
 
         {erreur && (
@@ -116,9 +119,9 @@ export function ConnexionAdminForm() {
 
         <PrimaryButton
           type="submit"
-          disabled={envoi || telephone.length < 8 || motDePasse.length < 4 || (otpRequis && code.length < 4)}
+          disabled={envoi || telephone.length < 8 || (otpRequis && (code.length < 4 || motDePasse.length < 4))}
         >
-          {envoi ? 'Connexion…' : otpRequis ? 'Valider le code' : 'Se connecter'}
+          {envoi ? 'Connexion…' : otpRequis ? 'Valider le code' : 'Recevoir le code'}
         </PrimaryButton>
 
         <p className="text-center text-xs leading-relaxed text-muted-foreground">
