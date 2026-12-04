@@ -5,6 +5,7 @@ import { BottomNav } from '@/components/sila/bottom-nav'
 import { AppFrame } from '@/components/sila/app-frame'
 import { CollecteRunner } from '@/components/sila/collecte-runner'
 import { ServiceWorkerRegister } from '@/components/sila/service-worker-register'
+import { NativeRuntime } from '@/components/native/native-runtime'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <BottomNav />
           <CollecteRunner />
           <ServiceWorkerRegister />
+          <NativeRuntime />
         </SilaProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
