@@ -54,7 +54,7 @@ worker permanent, aucune écriture disque au runtime.
    | Start | `npx pnpm@12.3.4 start` |
 
    Garder Node **20** (20.9 minimum requis par Next.js) et le gestionnaire
-   **pnpm**, à la racine du dépôt (`.`), pas dans `mobile/`. La version pnpm
+   **pnpm**, à la racine du dépôt (`.`). La version pnpm
    est fixée dans `package.json`. `NODE_ENV=development` s'applique uniquement
    à la commande d'installation pour inclure TypeScript et les déclarations
    de types, même si l'hébergeur définit normalement `NODE_ENV=production` ;
@@ -80,7 +80,7 @@ worker permanent, aucune écriture disque au runtime.
    | `SAKITOO_MODE` | oui | `test` (aucun SMS, code `000000`) ou `production` |
    | `SAKITOO_TEST_API_KEY` | oui | clé de test Sakitoo |
    | `SAKITOO_LIVE_API_KEY` | si production | clé live Sakitoo |
-   | `SAKITOO_BASE_URL` | oui | `https://api.sakitoo.com` |
+   | `SAKITOO_BASE_URL` | oui | `https://www.sakitoosms.com` (valeur par défaut du code ; conserver l’URL déjà validée) |
    | `CHAPCHAP_MODE` | oui | `test` ou `production` |
    | `CHAPCHAP_API_KEY` | oui | clé API ChapChap Pay |
    | `CHAPCHAP_HMAC_KEY` | oui | clé HMAC des webhooks ChapChap |
@@ -90,17 +90,7 @@ worker permanent, aucune écriture disque au runtime.
    | `RECETTE_PROTECTION` | non | `1` **uniquement sur un environnement de recette** : ferme tout le site derrière un mot de passe partagé. À retirer sur le site public |
    | `RECETTE_PASSWORD` | si `RECETTE_PROTECTION=1` | mot de passe partagé de la recette (identifiant libre dans la fenêtre du navigateur) |
 
-   Variables à ajouter **seulement** quand l'intégration correspondante est
-   réellement activée (sinon les fonctions concernées répondent
-   « non configuré », sans jamais simuler un succès) :
-
-   | Variable | Intégration |
-   | --- | --- |
-   | `FCM_SERVICE_ACCOUNT_JSON` | notifications Android (compte de service Firebase, JSON brut ou base64) |
-   | `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`, `APNS_ENV` | notifications iOS (`sandbox` pour les tests) |
-   | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `GOOGLE_PLAY_PACKAGE`, `GOOGLE_PUBSUB_SECRET` | achats Android |
-   | `APPLE_IAP_PRIVATE_KEY`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, `APPLE_BUNDLE_ID` | achats iOS |
-   | `ACHATS_MOBILE_MODE` | `test` tant que les achats réels ne sont pas autorisés |
+   Les deux prestataires sont verrouillés en recette par le code serveur. Les clés doivent être des clés de test ; une valeur de mode ne suffit pas à transformer une clé de production.
 
    `SESSION_SECRET` est exigé en production. Aucune de ces valeurs ne doit être
    écrite dans le dépôt ni exposée au navigateur.
@@ -125,40 +115,16 @@ worker permanent, aucune écriture disque au runtime.
 
 Pour un déploiement de recette (test sur appareils réels avant la mise en
 ligne publique), ajouter `RECETTE_PROTECTION=1` et `RECETTE_PASSWORD` : toutes
-les pages et API répondent alors `401` sans le mot de passe partagé. Seuls les
-webhooks de paiement signés (`/api/paiements/webhook`,
-`/api/paiements/google/webhook`, `/api/paiements/apple/webhook`) restent
-joignables, leur authenticité étant vérifiée par signature. Les variables sont
+les pages et API répondent alors `401` sans le mot de passe partagé. Seul le webhook Chap Chap Pay (`/api/paiements/webhook`) reste
+joignable, son authenticité étant vérifiée par signature. Les variables sont
 sans effet si `RECETTE_PROTECTION` n'est pas exactement `1` : sur le site public,
 retirer cette variable (ou la laisser vide).
 
 ---
 
-### Si le build signale encore `mobile/capacitor.config.ts` / `TS2307`
+### Vérification du build web
 
-Le projet web et la coquille Capacitor ont des dépendances séparées. Le
-`tsconfig.json` racine doit exclure `mobile`, en plus de `node_modules` et
-`scripts`. Ne pas installer `@capacitor/cli` à la racine et ne pas désactiver
-la vérification TypeScript : les dépendances natives restent dans `mobile/`.
-
-1. Vérifier la **branche et la révision du déploiement** : le premier correctif
-   est le commit `52c85e8` de la PR nº 3 (`env-vars-list` → `main`). Tant que
-   cette PR n'est pas fusionnée, un déploiement de `main` ne contient pas ce
-   correctif. Après fusion, redéployer la révision qui le contient.
-2. Confirmer que le `tsconfig.json` de **cette révision** contient bien
-   `"exclude": ["node_modules", "scripts", "mobile"]` et qu'aucun import du
-   projet web ne pointe vers `mobile/` (un import explicite contourne `exclude`).
-3. Si l'erreur persiste avec la bonne révision, relancer une compilation propre
-   sans réutiliser `.next/` ni `tsconfig.tsbuildinfo`. Ce sont des caches de
-   compilation, pas des données applicatives. Ne pas supprimer la base ni
-   régénérer les fichiers de verrouillage.
-
-Le workflow `.github/workflows/web.yml` vérifie chaque PR et chaque mise à jour
-sur `main` avec Node 20 et pnpm : installation web seule, absence de fichiers
-mobiles dans le programme TypeScript, vérification des types sans cache, puis
-`next build --webpack`. Il n'installe pas les dépendances de `mobile/` et
-n'utilise aucun secret de production. Les builds Android et iOS gardent leurs
-propres workflows et leurs versions d'outils.
+Le workflow `.github/workflows/web.yml` vérifie les types et compile Next.js avec Webpack, sans secrets de production. Les sources natives sont sauvegardées sur `mobile-backup`.
 
 Les avertissements de chargement SWC liés à `GLIBC_2.29` ne sont pas la cause
 de `TS2307` lorsque Next.js poursuit le build avec ses liaisons WASM. Corriger
