@@ -3,13 +3,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useSila } from '@/components/sila/sila-provider'
 import {
-  arreterCollecteNative,
-  collecteNativeDisponible,
-  demarrerCollecteNative,
-  ecouterPointsNative,
-  pointsEnAttente,
-} from '@/components/native/collecte-native'
-import {
   calculerTrajet,
   enregistrerTrajet,
   fileAttente,
@@ -111,32 +104,6 @@ export function CollecteRunner() {
         distanceAxe: match?.distance ?? null,
       })
       publier({ statut: 'active', points: points.current.length, axe: match?.axe ?? null })
-    }
-
-    // Application native : service de localisation dédié, actif même en
-    // arrière-plan, avec notification permanente. Les points accumulés hors
-    // premier plan sont récupérés au retour dans l'application.
-    if (collecteNativeDisponible()) {
-      void demarrerCollecteNative()
-      const retirerEcoute = ecouterPointsNative(traiter)
-      const reprendre = () => {
-        void pointsEnAttente().then((liste) => liste.forEach((fix) => traiter(fix)))
-      }
-      reprendre()
-      const surVisibilite = () => {
-        if (document.visibilityState === 'visible') reprendre()
-      }
-      document.addEventListener('visibilitychange', surVisibilite)
-      window.addEventListener('pagehide', terminer)
-
-      return () => {
-        retirerEcoute()
-        document.removeEventListener('visibilitychange', surVisibilite)
-        window.removeEventListener('pagehide', terminer)
-        void arreterCollecteNative()
-        terminer()
-        publier({ statut: 'inactive', axe: null })
-      }
     }
 
     if (!('geolocation' in navigator)) {

@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">SILA</string>
-    <string name="title_activity_main">SILA</string>
-    <string name="package_name">gn.sila.app</string>
-    <string name="custom_url_scheme">gn.sila.app</string>
-</resources>
