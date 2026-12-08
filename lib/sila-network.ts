@@ -1,63 +1,65 @@
 import type { Etat, LatLng } from '@/lib/sila-data'
-import { ROAD_TRACES } from '@/lib/sila-roads'
+import { ROAD_STATS, ROAD_TRACES } from '@/lib/sila-roads'
+import { coefficient, etatDeCoefficient } from '@/lib/sila-trafic-horaire'
 
 /*
  * Réseau SILA Conakry — fiche tech n°2026-09 et atlas des axes (OSM 09-10-2026).
- * Coordonnées indicatives : les points de départ/arrivée ne sont pas des relevés GPS.
+ * Coordonnées recalées le 07/12/2026 sur le réseau routier OpenStreetMap (point routier le plus proche, ou axe principal
+ * à moins de 450 m pour les carrefours initialement hors voirie). Ce ne sont pas des relevés GPS terrain : voir docs/CARTE-COORDINATION.md.
  */
 
 export const NOEUDS_GPS: Record<string, LatLng> = {
   // G1 — Axe Le Prince
-  'Sonfonia T8': [9.667, -13.583],
-  Wanindara: [9.648, -13.59],
-  'Enco 5': [9.632, -13.598],
-  Cosa: [9.612, -13.607],
-  'Koloma Bâtiment': [9.603, -13.615],
-  Soloprimo: [9.594, -13.622],
-  'Bambéto': [9.585, -13.629],
-  Gnariwada: [9.576, -13.637],
-  'Hamdallaye Pharmacie': [9.567, -13.645],
-  'Hamdallaye 24': [9.558, -13.654],
-  'Bellevue / Kenien': [9.541, -13.672],
+  'Sonfonia T8': [9.666845, -13.583003],
+  Wanindara: [9.647936, -13.589933],
+  'Enco 5': [9.631979, -13.598011],
+  Cosa: [9.612053, -13.606715],
+  'Koloma Bâtiment': [9.603087, -13.614964],
+  Soloprimo: [9.593971, -13.622076],
+  'Bambéto': [9.585164, -13.629082],
+  Gnariwada: [9.575928, -13.636903],
+  'Hamdallaye Pharmacie': [9.566661, -13.645409],
+  'Hamdallaye 24': [9.557943, -13.654097],
+  'Bellevue / Kenien': [9.541113, -13.671777],
   // G2 — Autoroute Fidel Castro
-  'KM 36': [9.722, -13.503],
-  'Kagbelen Z.I.': [9.704, -13.522],
-  'Lansanayah Barrage': [9.66, -13.549],
-  Dabompa: [9.637, -13.561],
-  'Enta Marché': [9.623, -13.571],
-  'Matoto Centre': [9.607, -13.583],
-  'Simbaya Gare': [9.597, -13.594],
-  'Yimbaya / Tanéné': [9.586, -13.605],
-  'Gbessia Aéroport': [9.575, -13.619],
-  'Bonfi / Matam': [9.558, -13.65],
-  'Madina Constantino': [9.55, -13.664],
-  'Coleah / Moussodougou': [9.533, -13.679],
+  'KM 36': [9.722195, -13.503075],
+  'Kagbelen Z.I.': [9.704037, -13.522647],
+  'Lansanayah Barrage': [9.660079, -13.548741],
+  Dabompa: [9.637134, -13.56093],
+  'Enta Marché': [9.623142, -13.571198],
+  'Matoto Centre': [9.608064, -13.586647],
+  'Simbaya Gare': [9.600642, -13.594524],
+  'Yimbaya / Tanéné': [9.587422, -13.604883],
+  'Gbessia Aéroport': [9.574715, -13.61884],
+  'Bonfi / Matam': [9.557881, -13.64994],
+  'Madina Constantino': [9.549986, -13.663988],
+  'Coleah / Moussodougou': [9.533006, -13.679125],
   // G3 — Corniche Nord & Émetteur
-  'Sonfonia Gare': [9.676, -13.592],
-  Foulamadina: [9.668, -13.606],
-  Kobaya: [9.655, -13.621],
-  'Lambanyi Centre': [9.638, -13.633],
-  'Kaporo Rails': [9.62, -13.645],
-  'Kipé Plaza Diamond': [9.605, -13.652],
-  'Kipé Émetteur': [9.594, -13.655],
-  'Taouyah Marché': [9.579, -13.662],
-  'Minière / Camp Boiro': [9.565, -13.669],
-  'Donka / Camayenne': [9.548, -13.683],
-  'Moustik / Landréah': [9.537, -13.689],
+  'Sonfonia Gare': [9.67238, -13.591476],
+  Foulamadina: [9.666541, -13.607432],
+  Kobaya: [9.64942, -13.615956],
+  'Lambanyi Centre': [9.63313, -13.628707],
+  'Kaporo Rails': [9.619592, -13.643518],
+  'Kipé Plaza Diamond': [9.605152, -13.651908],
+  'Kipé Émetteur': [9.594426, -13.655348],
+  'Taouyah Marché': [9.578782, -13.661864],
+  'Minière / Camp Boiro': [9.565566, -13.665422],
+  'Donka / Camayenne': [9.545985, -13.679614],
+  'Moustik / Landréah': [9.537102, -13.68788],
   // G4 — Transversales
-  'Dixinn Bora': [9.553, -13.674],
-  'Nongo / TAF Météo': [9.628, -13.638],
-  Kissosso: [9.652, -13.567],
-  Sangoyah: [9.669, -13.566],
-  Tombolia: [9.598, -13.62],
+  'Dixinn Bora': [9.553338, -13.673847],
+  'Nongo / TAF Météo': [9.625192, -13.635224],
+  Kissosso: [9.652056, -13.567025],
+  Sangoyah: [9.668996, -13.565993],
+  Tombolia: [9.598141, -13.62021],
   // Route du Niger (OSM way 374726147)
-  Bonfi: [9.5549, -13.6465],
-  Matam: [9.5605, -13.64],
+  Bonfi: [9.554885, -13.646486],
+  Matam: [9.560796, -13.640291],
   // G5 — Kaloum
-  'Pont du 8 Novembre': [9.524, -13.69],
-  'Tombo / Coronthie': [9.516, -13.701],
-  'Zone Portuaire': [9.511, -13.711],
-  'Boulbinet / Almamya': [9.507, -13.717],
+  'Pont du 8 Novembre': [9.523774, -13.689699],
+  'Tombo / Coronthie': [9.515962, -13.701007],
+  'Zone Portuaire': [9.511005, -13.711025],
+  'Boulbinet / Almamya': [9.506953, -13.71672],
 }
 
 export type GroupeId = 'G1' | 'G2' | 'G3' | 'G4' | 'G5'
@@ -178,13 +180,6 @@ const DEFS: TronconDef[] = [
   { code: '505', groupe: 'G5', points: ['Zone Portuaire', 'Boulbinet / Almamya'] },
 ]
 
-// État de démonstration, en attendant le flux temps réel.
-const DEMO_ETAT: Record<string, Etat> = {
-  '104': 'dense', '105': 'modere', '106': 'dense', '107': 'dense', '108': 'modere', '109': 'modere',
-  '103': 'modere', '205': 'modere', '206': 'modere', '208': 'modere', '209': 'dense', '210': 'dense', '211': 'modere',
-  '307': 'modere', '308': 'modere', '402': 'dense', '403': 'modere', '407': 'dense', '501': 'dense', '502': 'modere', '503': 'modere',
-}
-
 const DEMO_SIGNALEMENTS: Record<string, { type: string; detail: string; temps: string }[]> = {
   '106': [{ type: 'Embouteillage', detail: 'Grand Échangeur Bambéto', temps: 'il y a 6 min' }],
   '104': [{ type: 'Travaux', detail: 'Voie de droite réduite après Cosa', temps: 'il y a 32 min' }],
@@ -194,8 +189,6 @@ const DEMO_SIGNALEMENTS: Record<string, { type: string; detail: string; temps: s
 }
 
 const FREQUENTS = new Set(['106', '107', '104', '210', '306', '402', '501'])
-
-const SPEED_KMH: Record<Etat, number> = { fluide: 32, modere: 20, dense: 11 }
 
 function km(a: LatLng, b: LatLng) {
   const R = 6371
@@ -210,7 +203,7 @@ function round1(n: number) {
   return Math.round(n * 10) / 10
 }
 
-export type Segment = { name: string; etat: Etat; duree: number; trace: LatLng[] }
+export type Segment = { name: string; etat: Etat; duree: number; distance: number; trace: LatLng[] }
 
 export type Axe = {
   id: string
@@ -249,18 +242,24 @@ const INFO: Record<Etat, string> = {
 
 export const TRONCONS: Axe[] = DEFS.map((d) => {
   const g = getGroupe(d.groupe)
-  const etat = DEMO_ETAT[d.code] ?? 'fluide'
   const path = d.points.map((p) => NOEUDS_GPS[p])
+  // L'état et les durées suivent le profil horaire du tronçon (jour × heure, Guinée UTC+0) au moment de la lecture.
   const segments: Segment[] = path.slice(1).map((pt, i) => {
-    const dist = km(path[i], pt)
+    const cle = `${d.points[i]}|${d.points[i + 1]}`
+    const [distance, libre] = ROAD_STATS[cle] ?? [round1(km(path[i], pt)), Math.round((km(path[i], pt) / 30) * 60)]
     return {
       name: `${d.points[i]} → ${d.points[i + 1]}`,
-      etat,
-      trace: ROAD_TRACES[`${d.points[i]}|${d.points[i + 1]}`] ?? [path[i], pt],
-      duree: Math.max(1, Math.round((dist / SPEED_KMH[etat]) * 60)),
+      trace: ROAD_TRACES[cle] ?? [path[i], pt],
+      distance,
+      get etat() {
+        return etatDeCoefficient(coefficient(d.code))
+      },
+      get duree() {
+        return Math.max(1, Math.round(libre * coefficient(d.code)))
+      },
     }
   })
-  const distance = round1(path.slice(1).reduce((s, pt, i) => s + km(path[i], pt), 0))
+  const distance = round1(segments.reduce((s, x) => s + x.distance, 0))
   return {
     id: d.code,
     code: d.code,
@@ -272,10 +271,16 @@ export const TRONCONS: Axe[] = DEFS.map((d) => {
     points: d.points,
     type: g.type,
     hub: hubFor(d.code),
-    etat,
-    duree: segments.reduce((s, x) => s + x.duree, 0),
+    get etat() {
+      return etatDeCoefficient(coefficient(d.code))
+    },
+    get duree() {
+      return segments.reduce((s, x) => s + x.duree, 0)
+    },
     distance,
-    info: INFO[etat],
+    get info() {
+      return INFO[etatDeCoefficient(coefficient(d.code))]
+    },
     path,
     segments,
     signalements: DEMO_SIGNALEMENTS[d.code] ?? [],
@@ -320,7 +325,7 @@ export function corridor(codes: string[], labels?: { depart: string; arrivee: st
 export const NETWORK_STATS = {
   troncons: TRONCONS.length,
   groupes: GROUPES.length,
-  noeuds: 33,
+  noeuds: Object.keys(NOEUDS_GPS).length,
   echangeurs: 3,
   rondsPoints: 4,
   carrefours: 19,

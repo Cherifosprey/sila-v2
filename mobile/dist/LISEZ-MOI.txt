@@ -1,14 +1,19 @@
-Livrables compilés le 4 décembre 2026 (version 1.0.0, versionCode 1).
+Livrables compilés le 7 décembre 2026 (version 1.0.0, versionCode 1).
+
+URL embarquée : https://sila-v2-089e7540.base44.app
+(origine servie par l'application Next.js ; surchargeable au `cap sync` avec
+SILA_MOBILE_URL).
 
 SILA-test.apk
   APK debug, installable directement sur un téléphone Android (adb install).
   Signé avec la clé de débogage Android. Ne pas publier sur Google Play.
 
 SILA-release.aab
-  Bundle release signé avec la clé de DÉVELOPPEMENT générée pour valider la
-  chaîne de signature. Cette clé n'est pas versionnée : ce fichier ne doit PAS
-  être téléversé sur Google Play. Reconstruire l'AAB avec la vraie clé de
-  téléversement via .github/workflows/android.yml (secrets ANDROID_KEYSTORE_*).
+  Bundle release NON SIGNÉ : aucune clé de téléversement n'est disponible dans
+  l'environnement de compilation. Google Play refuse un bundle non signé.
+  Le workflow .github/workflows/android.yml produit l'AAB signé dès que les
+  secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS
+  et ANDROID_KEY_PASSWORD sont renseignés.
 
 Aucun IPA iOS n'est livré ici : la compilation et la signature iOS exigent macOS
 et les certificats Apple. Le workflow .github/workflows/ios.yml produit l'IPA

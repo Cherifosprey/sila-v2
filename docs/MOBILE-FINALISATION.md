@@ -121,9 +121,9 @@ cp mobile/android/app/build/outputs/bundle/release/app-release.aab mobile/dist/S
 Fichiers produits :
 
 - `mobile/dist/SILA-test.apk` — APK de test, signé avec la clé de développement.
-- `mobile/dist/SILA-release.aab` — AAB signé avec la clé de développement du
-  dépôt ; **ne pas téléverser sur Play** tant qu'il n'est pas reconstruit avec la
-  vraie clé de téléversement (workflow `android.yml`).
+- `mobile/dist/SILA-release.aab` — AAB release **non signé** en l'absence de
+  `keystore.properties` ; **ne pas téléverser sur Play** tel quel. Le workflow
+  `android.yml` le signe avec les secrets `ANDROID_KEYSTORE_*`.
 - `mobile/dist/SILA-Mobile.zip` — coquille Capacitor complète, sans keystore ni
   dépendances.
 
@@ -132,12 +132,12 @@ artifacts et dans une release **brouillon** lors d'un tag `v*`. Le workflow
 `ios.yml` reste prêt pour produire `SILA.ipa` dès que les certificats Apple sont
 disponibles.
 
-> **URL embarquée dans l'APK livré** : `https://sila.gn` (valeur par défaut de
-> `mobile/capacitor.config.ts`). Tant que le site n'est pas déployé sur ce
-> domaine, l'application affiche sa page hors ligne. Pour produire un APK qui
-> pointe l'environnement réel, renseignez les variables de dépôt
-> `SILA_TEST_URL` et `SILA_PROD_URL` puis lancez le workflow `android.yml` :
-> `npx cap sync` réécrit `server.url` avant la compilation.
+> **URL embarquée dans l'APK livré** : `https://sila-v2-089e7540.base44.app`
+> (valeur par défaut de `mobile/capacitor.config.ts`, surchargée par
+> `SILA_MOBILE_URL`). `sila.gn` n'est pas encore servi : dès que le domaine est
+> déployé, renseignez la variable de dépôt `SILA_TEST_URL` (ou `SILA_PROD_URL`)
+> avec la nouvelle adresse puis lancez le workflow `android.yml` : `npx cap sync`
+> réécrit `server.url` avant la compilation.
 
 ## 8. Étapes de configuration externes
 
