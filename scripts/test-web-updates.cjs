@@ -32,3 +32,16 @@ assert(TRONCONS.length>30)
 assert(planTrajet('Bambéto','Kipé Émetteur'))
 assert(planTrajet('Bambéto','Cosa'))
 console.log('OK — 129 fiches, profils carburant, propagation directionnelle et deux parcours sur les axes déclarés.')
+
+const {coordValide,dansConakry,urlOSRM,lireRoutesOSRM}=require('../lib/sila-routage.ts')
+const depart=[9.595,-13.653], arrivee=[9.60121,-13.65241]
+assert(coordValide(depart));assert(dansConakry(depart));assert(!dansConakry([14.7,-17.4]))
+assert(!coordValide([91,0]))
+const url=urlOSRM('https://routing.example/routed-car/',depart,arrivee)
+assert.equal(url.pathname,'/routed-car/route/v1/driving/-13.653,9.595;-13.65241,9.60121')
+assert.equal(url.searchParams.get('alternatives'),'false')
+const mock={code:'Ok',routes:[{distance:900,duration:180,geometry:{coordinates:[[-13.653,9.595],[-13.65241,9.60121]]}}]}
+assert.deepEqual(lireRoutesOSRM(mock),[{path:[depart,arrivee],distance:0.9,duree:3}])
+assert.deepEqual(lireRoutesOSRM({code:'NoRoute'}),[])
+assert.deepEqual(lireRoutesOSRM({code:'Ok',routes:[{distance:100,duration:60,geometry:{coordinates:[[1,100],[2,3]]}}]}),[])
+console.log('OK — coordonnées GPS, départ hors zone, URL OSRM, géométrie et erreurs.')
