@@ -62,6 +62,7 @@ export function StationsView() {
         </div>
       </PhotoHero>
 
+      <Link href="/services/annuaire?categorie=Stations-service" className="mx-4 rounded-2xl bg-accent p-4 font-semibold text-accent-foreground">Toutes les stations géolocalisées du répertoire →</Link>
       <h2 className="flex items-center gap-2 px-4 text-lg font-bold">
         <Fuel className="size-5 text-primary" aria-hidden />
         Stations Total

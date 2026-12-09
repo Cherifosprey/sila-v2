@@ -98,7 +98,7 @@ export function validerDemande(body: Record<string, unknown>, categories: string
     destination: txt(body.destination, 120),
     zone: txt(body.zone, 60),
     dateSouhaitee: txt(body.dateSouhaitee, 10),
-    infos: txt(body.infos, 1000),
+    infos: [txt(body.dimensions, 100) ? 'Dimensions : ' + txt(body.dimensions, 100) : '', txt(body.infos, 880)].filter(Boolean).join(' · '),
     entrepriseCible: txt(body.entrepriseId, 64) || null,
   }
   if (d.entrepriseCible && !/^[0-9a-f-]{8,64}$/i.test(d.entrepriseCible)) throw new ErreurFlotte('Entreprise invalide.')

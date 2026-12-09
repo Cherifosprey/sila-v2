@@ -79,8 +79,15 @@ const notification = (r: Row): NotificationFlotte => ({
 const abonnement = (r: Row | undefined): Abonnement | null =>
   r ? { statut: r.statut, debut: iso(r.debut), fin: iso(r.fin), actif: r.statut === 'actif' && new Date(r.fin) > new Date() } : null
 
-const SQL_DEMANDE_CLIENT = `SELECT t.*, c.nom AS entreprise_nom, c.telephone AS entreprise_telephone
-  FROM transport_demandes t LEFT JOIN LATERAL flotte_contact_entreprise(t.id) c ON true`
+const SQL_DEMANDE_CLIENT = `SELECT t.*, coalesce(c.nom, cible.nom) AS entreprise_nom, coalesce(c.telephone, cible.telephone) AS entreprise_telephone
+  FROM transport_demandes t LEFT JOIN LATERAL flotte_contact_entreprise(t.id) c ON true
+  LEFT JOIN LATERAL (
+    SELECT e.nom, e.telephone FROM transport_demande_destinataires d
+    JOIN flotte_entreprises_publiques() e ON e.id = d.entreprise_id
+    WHERE d.demande_id = t.id AND t.client_id = sila_user_id()
+      AND (SELECT count(*) FROM transport_demande_destinataires x WHERE x.demande_id = t.id) = 1
+    LIMIT 1
+  ) cible ON true`
 
 async function exigerEntrepriseActive(c: PoolClient) {
   const { rows } = await c.query('SELECT flotte_mon_entreprise() AS id')
@@ -152,6 +159,8 @@ export const postgresStore: FlotteStore = {
         zones: r.zones,
         marchandises: r.marchandises,
         categories: r.categories,
+        whatsapp: r.whatsapp ?? null,
+        siteWeb: r.site_web ?? null,
       })),
     ),
 

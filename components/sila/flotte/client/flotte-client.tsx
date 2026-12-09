@@ -27,7 +27,7 @@ export function FlotteClient({ ongletInitial = 'nouvelle' }: { ongletInitial?: O
       <PageHeader
         title="Flotte"
         subtitle="Faites transporter vos marchandises"
-        back="/services/flottes"
+        back="/services"
         icon={<Truck className="size-5" aria-hidden />}
         action={
           <Link href="/flotte/pro" className="flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-3 text-sm font-semibold">
@@ -126,6 +126,7 @@ export function FormulaireDemande({ entreprise }: { entreprise?: EntreprisePubli
     typeVehicule: '',
     quantite: '',
     poidsKg: '',
+    dimensions: '',
     depart: '',
     destination: '',
     zone: '',
@@ -177,6 +178,9 @@ export function FormulaireDemande({ entreprise }: { entreprise?: EntreprisePubli
             <input id="poids" type="number" inputMode="numeric" min={0} value={f.poidsKg} onChange={maj('poidsKg')} placeholder="10000" className={inputClass} />
           </Field>
         </div>
+        <Field label="Dimensions (L × l × h)" htmlFor="dimensions" hint="facultatif">
+          <input id="dimensions" value={f.dimensions} onChange={maj('dimensions')} placeholder="Ex. 2 × 1 × 1,5 m" maxLength={100} className={inputClass} />
+        </Field>
         <Field label="Type de véhicule" htmlFor="vehicule">
           <select id="vehicule" required value={f.typeVehicule} onChange={maj('typeVehicule')} className={inputClass} disabled={!catalogue}>
             <option value="">{catalogue ? 'Choisir…' : 'Chargement…'}</option>

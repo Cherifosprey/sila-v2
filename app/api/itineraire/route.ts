@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     if (!r.ok) throw Error('OSRM indisponible')
     const d = await r.json()
     const points: unknown = d.routes?.[0]?.geometry?.coordinates
-    if (d.code !== 'Ok' || !Array.isArray(points) || points.length < 2 || !points.every(coord)) throw Error('Pas de trajet')
+    if (d.code !== 'Ok' || !Array.isArray(points) || points.length < 2 || !points.every(p => Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number' && Number.isFinite(v)) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90)) throw Error('Pas de trajet')
     return NextResponse.json({ path:points.map((p:Coord)=>[p[1],p[0]]) })
   } catch { return NextResponse.json({ erreur:'Trajet routier indisponible : destination affichée.' }, {status:503}) }
 }

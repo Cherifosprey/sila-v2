@@ -85,11 +85,13 @@ export function DemandeClient({ id }: { id: string }) {
           </section>
         )}
 
-        {(d.statut === 'acceptee' || d.statut === 'terminee') && d.entrepriseTelephone && (
+        {d.entrepriseTelephone && (
           <section aria-labelledby="contact-titre" className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-soft">
             <h2 id="contact-titre" className="font-bold">
-              {d.entrepriseNom}
+              {d.entrepriseNom ?? 'Votre transporteur'}
             </h2>
+            <p className="text-lg font-bold tabular-nums">{d.entrepriseTelephone}</p>
+            <p className="text-sm text-muted-foreground">Contactez directement l’entreprise pour convenir du prix, de la disponibilité et des modalités du transport.</p>
             {d.tarifGnf !== null && <p className="text-sm text-muted-foreground">Tarif convenu : {formatGNF(d.tarifGnf)}</p>}
             <div className="grid grid-cols-2 gap-2">
               <a href={`tel:${d.entrepriseTelephone}`} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary font-semibold text-primary-foreground">
