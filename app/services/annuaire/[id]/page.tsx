@@ -5,14 +5,10 @@ import { Clock, Globe, MapPin, MessageCircle, Navigation, Phone, ShieldCheck, St
 import { PageHeader } from '@/components/sila/primitives'
 import { PlaceMap } from '@/components/sila/services/place-map'
 import { etablissementParId } from '@/lib/server/etablissements'
-import { PLACES, distanceKm, type LatLng } from '@/lib/sila-data'
+import { type LatLng } from '@/lib/sila-data'
 import { lienTelephone, lienWhatsApp } from '@/lib/etablissements-types'
 
 export const metadata: Metadata = { title: 'Fiche établissement — Sila' }
-
-function quartierLePlusProche(position: LatLng) {
-  return Object.entries(PLACES).sort((a, b) => distanceKm(position, a[1]) - distanceKm(position, b[1]))[0][0]
-}
 
 export default async function EtablissementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -20,7 +16,6 @@ export default async function EtablissementPage({ params }: { params: Promise<{ 
   if (!e) notFound()
 
   const position: LatLng = [e.lat, e.lng]
-  const proche = quartierLePlusProche(position)
   const nonRenseigne = 'Non renseigné'
 
   return (
@@ -61,7 +56,7 @@ export default async function EtablissementPage({ params }: { params: Promise<{ 
             </a>
           )}
           <Link
-            href={`/traffic/itineraire?to=${encodeURIComponent(proche)}`}
+            href={`/services/itineraire?lat=${e.lat}&lng=${e.lng}&nom=${encodeURIComponent(e.nom)}&retour=${encodeURIComponent(`/services/annuaire/${e.id}`)}`}
             className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-semibold text-accent-foreground"
           >
             <Navigation className="size-5" aria-hidden /> Itinéraire

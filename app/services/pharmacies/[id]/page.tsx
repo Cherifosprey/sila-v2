@@ -33,7 +33,7 @@ export default async function PharmacieDetail({ params }: { params: Promise<{ id
         </div>
         <PendingNote>Le statut de garde et le contact seront affichés uniquement après vérification officielle.</PendingNote>
       </DetailSheet>
-      <StickyActions mapsTo={`/traffic/itineraire?from=Kipé&to=${quartier}`} />
+      <StickyActions mapsTo={`/services/itineraire?lat=${p.position[0]}&lng=${p.position[1]}&nom=${encodeURIComponent(p.name)}`} />
     </main>
   )
 }

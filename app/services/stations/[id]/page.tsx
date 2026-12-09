@@ -60,7 +60,7 @@ export default async function StationDetail({ params }: { params: Promise<{ id: 
           <PendingNote>Aucun avis vérifié pour cette station. Les avis apparaîtront dès leur publication par les utilisateurs.</PendingNote>
         </section>
       </DetailSheet>
-      <StickyActions phone={s.telephone} mapsTo={`/traffic/itineraire?from=Kipé&to=${s.quartier}`} />
+      <StickyActions phone={s.telephone} mapsTo={`/services/itineraire?lat=${s.position[0]}&lng=${s.position[1]}&nom=${encodeURIComponent(s.name)}`} />
     </main>
   )
 }

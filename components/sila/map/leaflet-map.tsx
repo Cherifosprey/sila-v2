@@ -18,6 +18,7 @@ export type SilaMapProps = {
   fitTo?: LatLng[]
   recenterKey?: number
   follow?: boolean
+  pleinEcran?: boolean
 }
 
 const ETAT_COLOR: Record<Etat, string> = { fluide: '#16a34a', modere: '#f59e0b', dense: '#e5373a' }
@@ -79,19 +80,19 @@ function Follower({ user, recenterKey }: { user: LatLng; recenterKey?: number })
   return null
 }
 
-export default function LeafletMap({ center, zoom = 13, lines = [], markers = [], user, interactive = true, fitTo, recenterKey, follow }: SilaMapProps) {
+export default function LeafletMap({ center, zoom = 13, lines = [], markers = [], user, interactive = true, fitTo, recenterKey, follow, pleinEcran = false }: SilaMapProps) {
   return (
     <MapContainer
       center={center}
       zoom={zoom}
       zoomControl={false}
       attributionControl
-      dragging={false}
-      scrollWheelZoom={false}
-      doubleClickZoom={false}
-      touchZoom={false}
-      boxZoom={false}
-      keyboard={false}
+      dragging={pleinEcran}
+      scrollWheelZoom={pleinEcran}
+      doubleClickZoom={pleinEcran}
+      touchZoom={pleinEcran}
+      boxZoom={pleinEcran}
+      keyboard={pleinEcran}
       className="size-full"
     >
       <TileLayer

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { MapPin, Phone, Search, Store } from 'lucide-react'
+import { MapPin, Navigation, Phone, Search, Store } from 'lucide-react'
 import { Chip, EmptyState, PageHeader } from '@/components/sila/primitives'
 import { fetcher } from '@/lib/flotte-fetch'
 import { CATEGORIE_DESCRIPTION, CATEGORIES_ETABLISSEMENTS, lienTelephone, type CategorieEtablissement, type Etablissement } from '@/lib/etablissements-types'
@@ -19,7 +19,7 @@ export function Annuaire({ categorieInitiale }: { categorieInitiale?: CategorieE
   const cle = `/api/etablissements?${new URLSearchParams({ ...(categorie ? { categorie } : {}), ...(q.trim() ? { q: q.trim() } : {}) })}`
   const { data, error } = useSWR<Reponse>(cle, fetcher, { keepPreviousData: true })
 
-  const liste = (data?.etablissements ?? []).filter((e) => !q.trim() || sansAccents(`${e.nom} ${e.quartier ?? ''} ${e.adresse ?? ''}`).includes(sansAccents(q.trim())))
+  const liste = (data?.etablissements ?? []).filter((e) => !q.trim() || sansAccents(`${e.nom} ${e.quartier ?? ''} ${e.adresse ?? ''} ${e.commune ?? ''}`).includes(sansAccents(q.trim())))
 
   return (
     <main className="flex flex-col gap-4 pb-32">
@@ -91,6 +91,7 @@ export function Annuaire({ categorieInitiale }: { categorieInitiale?: CategorieE
                   <Link href={`/services/annuaire/${e.id}`} className="flex min-h-11 items-center rounded-2xl bg-muted px-4 text-sm font-semibold">
                     Voir la fiche
                   </Link>
+                  <Link href={`/services/itineraire?lat=${e.lat}&lng=${e.lng}&nom=${encodeURIComponent(e.nom)}&retour=${encodeURIComponent(`/services/annuaire/${e.id}`)}`} className="flex min-h-11 items-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Navigation className="size-4" aria-hidden /> Itinéraire</Link>
                 </div>
               </div>
             </li>
