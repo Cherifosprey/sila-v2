@@ -22,6 +22,7 @@ export default async function EtablissementPage({ params }: { params: Promise<{ 
     <main className="flex flex-col gap-4 pb-32">
       <PageHeader title={e.nom} subtitle={e.categorie} back="/services/annuaire" icon={<Store className="size-5" aria-hidden />} />
 
+      {e.photoUrl && e.photoCredit && /^https:\/\//.test(e.photoUrl) && <figure className="mx-4 overflow-hidden rounded-3xl bg-card shadow-soft"><img src={e.photoUrl} alt={e.nom} className="h-56 w-full object-cover" loading="lazy" /><figcaption className="p-2 text-xs text-muted-foreground">{e.photoCredit}</figcaption></figure>}
       <section className="mx-4 flex flex-col gap-4 rounded-3xl bg-card p-4 shadow-soft">
         <div className="flex items-start gap-3">
           <span aria-hidden className="flex size-16 shrink-0 items-center justify-center rounded-3xl bg-accent text-primary">
@@ -81,7 +82,7 @@ export default async function EtablissementPage({ params }: { params: Promise<{ 
             </>
           ) : null}
           {e.verifieLe ? ` · vérifié le ${new Date(e.verifieLe).toLocaleDateString('fr-FR')}` : ' · date de vérification non renseignée'}.
-          Aucune photographie n’est affichée tant qu’un visuel dont les droits sont compatibles n’a pas été fourni par l’établissement.
+          {!(e.photoUrl && e.photoCredit) && ' Aucune photographie documentée pour cet établissement.'}
         </span>
       </p>
     </main>

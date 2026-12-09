@@ -1,5 +1,6 @@
 import type { Etat, LatLng } from '@/lib/sila-data'
 import { getGroupe, NOEUDS_GPS, TRONCONS, worstEtat, type GroupeId } from '@/lib/sila-network'
+import { propagerCongestion, segmentsOrientes } from './sila-topologie'
 
 /*
  * Usure estimée de la chaussée par type d'axe (1 = revêtement en bon état).
@@ -20,6 +21,7 @@ type Edge = {
   usure: number
   // Courte liaison entre deux carrefours voisins de deux axes différents : jamais affichée comme un axe.
   liaison?: boolean
+  trace: LatLng[]
 }
 
 export const QUARTIERS = Object.keys(NOEUDS_GPS).sort((a, b) => a.localeCompare(b, 'fr'))
@@ -34,14 +36,23 @@ const GRAPH = (() => {
     if (!g.has(from)) g.set(from, [])
     g.get(from)!.push(e)
   }
+  const orientes = segmentsOrientes(TRONCONS)
+  const observations = Object.fromEntries(orientes.map(e=>[e.id, TRONCONS.find(t=>t.code===e.axe)?.etat==='dense'?1:TRONCONS.find(t=>t.code===e.axe)?.etat==='modere'?0.5:0]))
+  const propagation = propagerCongestion(orientes, observations)
   for (const t of TRONCONS) {
     const parts = t.points.length - 1
     t.segments.forEach((s, i) => {
       const a = t.points[i]
       const b = t.points[i + 1]
-      const base = { code: t.code, groupe: t.groupe, etat: t.etat, distance: t.distance / parts, duree: s.duree, usure: USURE_GROUPE[t.groupe] }
-      add(a, { ...base, to: b })
-      add(b, { ...base, to: a })
+      const base = { code: t.code, groupe: t.groupe, distance: t.distance / parts, usure: USURE_GROUPE[t.groupe] }
+      const impact = (sens: 'aller'|'retour') => {
+        const v = propagation[t.code+':'+i+':'+sens] ?? 0
+        const original = observations[t.code+':'+i+':'+sens] ?? 0
+        const etat: Etat = v >= 0.8 ? 'dense' : v >= 0.2 ? 'modere' : 'fluide'
+        return { etat, duree: Math.max(1,Math.round(s.duree*(1+Math.max(0,v-original)))) }
+      }
+      add(a, { ...base, ...impact('aller'), to: b, trace:s.trace })
+      add(b, { ...base, ...impact('retour'), to: a, trace:[...s.trace].reverse() })
     })
   }
 
@@ -117,7 +128,7 @@ export type Trajet = {
 function build(from: string, to: string, s: Strategie): Trajet | null {
   const r = shortest(from, to, s)
   if (!r) return null
-  const path = r.nodes.map((n) => NOEUDS_GPS[n])
+  const path = r.edges.flatMap((e,i)=>i===0?e.trace:e.trace.slice(1))
   const distance = r.edges.reduce((a, e) => a + e.distance, 0)
   const usureMoy = r.edges.reduce((a, e) => a + e.usure * e.distance, 0) / (distance || 1)
   const axes = r.edges
@@ -128,7 +139,7 @@ function build(from: string, to: string, s: Strategie): Trajet | null {
     strategie: s,
     nodes: r.nodes,
     path,
-    lines: r.edges.map((e, i) => ({ path: [path[i], path[i + 1]], etat: e.etat })),
+    lines: r.edges.map((e) => ({ path: e.trace, etat: e.etat })),
     axes,
     duree: r.edges.reduce((a, e) => a + e.duree, 0),
     distance: Math.round(distance * 10) / 10,
