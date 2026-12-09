@@ -222,16 +222,9 @@ export function DemandeEntreprise({ id }: { id: string }) {
                 ))}
               </ul>
             )}
-            <a
-              href={lienTel(entreprise.telephone)}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-semibold text-accent-foreground"
-            >
-              <Phone className="size-5" aria-hidden />
-              <span>
-                <span className="sr-only">Appeler </span>
-                {entreprise.telephone}
-              </span>
-            </a>
+            {entreprise.categories.length > 0 && <p className="text-sm"><strong>Véhicules :</strong> {entreprise.categories.join(' · ')}</p>}
+            {entreprise.marchandises.length > 0 && <p className="text-sm"><strong>Marchandises :</strong> {entreprise.marchandises.join(' · ')}</p>}
+            <p className="rounded-2xl bg-accent p-3 text-sm text-accent-foreground">Envoyez votre demande pour retrouver les coordonnées du transporteur et discuter directement de votre transport.</p>
           </section>
 
           <FormulaireDemande entreprise={entreprise} />

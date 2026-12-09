@@ -160,7 +160,8 @@ const avecActif = (a: Abonnement | null): Abonnement | null => (a ? { ...a, acti
 
 function versDemande(m: Memoire, d: DemandeInterne, pourEntreprise?: string): Demande {
   const { clientId: _c, entrepriseId, destinataires, historique: _h, ...rest } = d
-  const e = entrepriseId ? m.entreprises.find((x) => x.id === entrepriseId) : null
+  const cible = entrepriseId ?? (!pourEntreprise && destinataires.size === 1 ? [...destinataires.keys()][0] : null)
+  const e = cible ? m.entreprises.find((x) => x.id === cible) : null
   const telephoneVisible = !pourEntreprise || (entrepriseId === pourEntreprise && (d.statut === 'acceptee' || d.statut === 'terminee'))
   return {
     ...rest,
@@ -222,13 +223,13 @@ const memoireStore: FlotteStore = {
     const destinataires = new Map<string, 'nouvelle'>()
     let note: string
     if (entrepriseCible) {
-      const cible = m.entreprises.find((e) => e.id === entrepriseCible && actif(e.abonnement))
+      const cible = m.entreprises.find((e) => e.id === entrepriseCible && actif(e.abonnement) && e.statutVerification === 'validee')
       if (!cible) throw new ErreurFlotte('Cette entreprise ne prend plus de demandes.', 404)
       destinataires.set(cible.id, 'nouvelle')
       note = `Demande envoyée à ${cible.nom}`
     } else {
       for (const e of m.entreprises) {
-        if (!actif(e.abonnement)) continue
+        if (!actif(e.abonnement) || e.statutVerification !== 'validee') continue
         if (e.zones.length && !e.zones.includes(d.zone)) continue
         if (e.marchandises.length && !e.marchandises.includes(d.categorieMarchandise)) continue
         if (e.categories.length && !e.categories.includes(d.typeVehicule)) continue

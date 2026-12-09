@@ -53,5 +53,8 @@ jobs:
       - name: Vérifier les types sans cache incrémental
         run: pnpm exec tsc --noEmit --incremental false
 
+      - name: Tester répertoire GPS, carburant et topologie
+        run: node scripts/test-web-updates.cjs
+
       - name: Compiler le projet web avec Webpack
         run: pnpm build

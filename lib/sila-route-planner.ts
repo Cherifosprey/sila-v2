@@ -1,5 +1,6 @@
 import type { Etat, LatLng } from '@/lib/sila-data'
 import { getGroupe, NOEUDS_GPS, TRONCONS, worstEtat, type GroupeId } from '@/lib/sila-network'
+import { propagerCongestion, segmentsOrientes } from './sila-topologie'
 
 /*
  * Usure estimée de la chaussée par type d'axe (1 = revêtement en bon état).
@@ -20,6 +21,7 @@ type Edge = {
   usure: number
   // Courte liaison entre deux carrefours voisins de deux axes différents : jamais affichée comme un axe.
   liaison?: boolean
+  trace: LatLng[]
 }
 
 export const QUARTIERS = Object.keys(NOEUDS_GPS).sort((a, b) => a.localeCompare(b, 'fr'))
@@ -27,79 +29,33 @@ export const QUARTIERS = Object.keys(NOEUDS_GPS).sort((a, b) => a.localeCompare(
 // Kaloum est une péninsule : on n'y entre que pour s'y rendre ou en partir, jamais pour traverser.
 const ZONE_KALOUM = new Set(['Pont du 8 Novembre', 'Tombo / Coronthie', 'Zone Portuaire', 'Boulbinet / Almamya'])
 
-// Deux carrefours d'axes différents à moins de 1 km sont considérés comme reliés (estimation, à confirmer au relevé terrain).
-const SEUIL_LIAISON_KM = 1
-const SEUIL_VOISIN_KM = 2.5
-const VITESSE_LIAISON_KMH = 20
-
-function distanceVolOiseauKm(a: LatLng, b: LatLng) {
-  const r = Math.PI / 180
-  const dLat = (b[0] - a[0]) * r
-  const dLng = (b[1] - a[1]) * r
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2
-  return 2 * 6371 * Math.asin(Math.sqrt(h))
-}
-
+// Seules les intersections partagées et les transversales déclarées sont connectées.
 const GRAPH = (() => {
   const g = new Map<string, Edge[]>()
-  const groupesDuNoeud = new Map<string, Set<GroupeId>>()
   const add = (from: string, e: Edge) => {
     if (!g.has(from)) g.set(from, [])
     g.get(from)!.push(e)
   }
+  const orientes = segmentsOrientes(TRONCONS)
+  const observations = Object.fromEntries(orientes.map(e=>[e.id, TRONCONS.find(t=>t.code===e.axe)?.etat==='dense'?1:TRONCONS.find(t=>t.code===e.axe)?.etat==='modere'?0.5:0]))
+  const propagation = propagerCongestion(orientes, observations)
   for (const t of TRONCONS) {
     const parts = t.points.length - 1
     t.segments.forEach((s, i) => {
       const a = t.points[i]
       const b = t.points[i + 1]
-      const base = { code: t.code, groupe: t.groupe, etat: t.etat, distance: t.distance / parts, duree: s.duree, usure: USURE_GROUPE[t.groupe] }
-      add(a, { ...base, to: b })
-      add(b, { ...base, to: a })
+      const base = { code: t.code, groupe: t.groupe, distance: t.distance / parts, usure: USURE_GROUPE[t.groupe] }
+      const impact = (sens: 'aller'|'retour') => {
+        const v = propagation[t.code+':'+i+':'+sens] ?? 0
+        const original = observations[t.code+':'+i+':'+sens] ?? 0
+        const etat: Etat = v >= 0.8 ? 'dense' : v >= 0.2 ? 'modere' : 'fluide'
+        return { etat, duree: Math.max(1,Math.round(s.duree*(1+Math.max(0,v-original)))) }
+      }
+      add(a, { ...base, ...impact('aller'), to: b, trace:s.trace })
+      add(b, { ...base, ...impact('retour'), to: a, trace:[...s.trace].reverse() })
     })
-    for (const p of t.points) groupesDuNoeud.set(p, (groupesDuNoeud.get(p) ?? new Set()).add(t.groupe))
   }
 
-  const noeuds = [...groupesDuNoeud.keys()]
-  const etrangers = (a: string, b: string) => {
-    if (ZONE_KALOUM.has(a) || ZONE_KALOUM.has(b)) return false
-    const [ga, gb] = [groupesDuNoeud.get(a)!, groupesDuNoeud.get(b)!]
-    return ![...ga].some((x) => x !== 'G5' && gb.has(x))
-  }
-  const liaisons = new Map<string, { a: string; b: string; d: number }>()
-  const lier = (a: string, b: string, d: number) => {
-    const [x, y] = a < b ? [a, b] : [b, a]
-    liaisons.set(`${x}|${y}`, { a: x, b: y, d })
-  }
-
-  for (let i = 0; i < noeuds.length; i++) {
-    for (let j = i + 1; j < noeuds.length; j++) {
-      if (!etrangers(noeuds[i], noeuds[j])) continue
-      const d = distanceVolOiseauKm(NOEUDS_GPS[noeuds[i]], NOEUDS_GPS[noeuds[j]])
-      if (d <= SEUIL_LIAISON_KM) lier(noeuds[i], noeuds[j], d)
-    }
-  }
-
-  // Les axes parallèles se rejoignent par des rues de quartier : chaque carrefour se relie à ses voisins les plus proches
-  // d'un autre axe. Un bout de transversale ne peut pas être une impasse, il débouche sur l'axe voisin.
-  for (const n of noeuds) {
-    if (ZONE_KALOUM.has(n)) continue
-    const impasse = (g.get(n)?.length ?? 0) === 1
-    const voisins = noeuds
-      .filter((m) => m !== n && etrangers(n, m))
-      .map((m) => ({ m, d: distanceVolOiseauKm(NOEUDS_GPS[n], NOEUDS_GPS[m]) }))
-      .filter((v) => v.d <= SEUIL_VOISIN_KM)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, impasse ? 3 : 2)
-    for (const v of voisins) lier(n, v.m, v.d)
-  }
-
-  let index = 0
-  for (const { a, b, d } of liaisons.values()) {
-    const distance = Math.round(d * 1.25 * 10) / 10
-    const base = { code: `L-${index++}`, groupe: 'G4' as GroupeId, etat: 'modere' as Etat, distance, duree: Math.max(1, Math.round((distance / VITESSE_LIAISON_KMH) * 60)), usure: 1.3, liaison: true }
-    add(a, { ...base, to: b })
-    add(b, { ...base, to: a })
-  }
   return g
 })()
 
@@ -172,7 +128,7 @@ export type Trajet = {
 function build(from: string, to: string, s: Strategie): Trajet | null {
   const r = shortest(from, to, s)
   if (!r) return null
-  const path = r.nodes.map((n) => NOEUDS_GPS[n])
+  const path = r.edges.flatMap((e,i)=>i===0?e.trace:e.trace.slice(1))
   const distance = r.edges.reduce((a, e) => a + e.distance, 0)
   const usureMoy = r.edges.reduce((a, e) => a + e.usure * e.distance, 0) / (distance || 1)
   const axes = r.edges
@@ -183,7 +139,7 @@ function build(from: string, to: string, s: Strategie): Trajet | null {
     strategie: s,
     nodes: r.nodes,
     path,
-    lines: r.edges.map((e, i) => ({ path: [path[i], path[i + 1]], etat: e.etat })),
+    lines: r.edges.map((e) => ({ path: e.trace, etat: e.etat })),
     axes,
     duree: r.edges.reduce((a, e) => a + e.duree, 0),
     distance: Math.round(distance * 10) / 10,

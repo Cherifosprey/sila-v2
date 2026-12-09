@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpDown, Bike, Car, Circle, Clock, Fuel, MapPin, Navigation, Route as RouteIcon, Shuffle, Sparkles, Truck } from 'lucide-react'
 import { SilaMap } from '@/components/sila/map/sila-map'
 import { DemoBadge, EtatDot, PageHeader, PrimaryButton, TrafficBadge } from '@/components/sila/primitives'
@@ -33,7 +33,8 @@ function distanceToPathKm(p: LatLng, path: LatLng[]) {
   return best
 }
 
-type Option = { id: string; label: string; duree: number; distance: number; etat: Etat; via: string; path: LatLng[]; icon: typeof Navigation }
+type RouteReelle = { path: LatLng[]; distance: number; duree: number }
+type Option = RouteReelle & { id: string; label: string; etat: Etat; via: string; icon: typeof Navigation }
 
 export function ItineraireView() {
   const params = useSearchParams()
@@ -45,28 +46,34 @@ export function ItineraireView() {
   const [vehiculeChoisi, setVehicule] = useState<string | null>(null)
   const vehicule = VEHICULES.find((v) => v.id === (vehiculeChoisi ?? activeCategorie)) ?? VEHICULES[0]
 
-  const options: Option[] = useMemo(() => {
-    const a = PLACES[from]
-    const b = PLACES[to]
-    const mid: LatLng = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-    const dist = Math.max(2, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]) * 111 * 1.3 * 10) / 10)
-    const list: Option[] = [
-      { id: 'rapide', label: 'Le plus rapide', duree: Math.round(dist * 2.6), distance: dist, etat: 'modere', via: 'Route Le Prince', path: [a, PLACES.Hamdallaye, b], icon: Navigation },
-      { id: 'malin', label: 'Itinéraire malin', duree: Math.round(dist * 2.3), distance: Math.round(dist * 1.12 * 10) / 10, etat: 'fluide', via: 'Corniche Nord', path: [a, [mid[0], mid[1] - 0.025], b], icon: Shuffle },
-      { id: 'court', label: 'Le plus court', duree: Math.round(dist * 3.4), distance: Math.round(dist * 0.92 * 10) / 10, etat: 'dense', via: 'Bambéto', path: [a, PLACES['Bambéto'], b], icon: RouteIcon },
-    ]
-    return list.map((o) => ({ ...o, duree: Math.max(1, Math.round(o.duree * vehicule.facteur)) }))
-  }, [from, to, vehicule.facteur])
+  const [routes, setRoutes] = useState<RouteReelle[]>([])
+  const [erreurRoute, setErreurRoute] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    setRoutes([])
+    setErreurRoute('')
+    if (from === to) { setErreurRoute('Choisissez deux lieux différents.'); return }
+    fetch('/api/itineraire', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({from:PLACES[from],to:PLACES[to]}), signal:controller.signal})
+      .then(async r => { const d = await r.json(); if (!r.ok || !d.routes?.length) throw Error(d.erreur || 'Aucun trajet disponible'); if (!controller.signal.aborted) setRoutes(d.routes) })
+      .catch(e => { if (!controller.signal.aborted) setErreurRoute(e instanceof Error ? e.message : 'Trajet indisponible') })
+    return () => controller.abort()
+  }, [from,to])
+  const options: Option[] = useMemo(() => routes.map((r,i)=>({
+    ...r, id:i===0?'rapide':i===1?'malin':'court', label:i===0?'Le plus rapide':`Alternative ${i}`,
+    duree:Math.max(1,Math.round(r.duree*vehicule.facteur)), etat:'fluide', via:'réseau routier OSM',
+    icon:i===0?Navigation:i===1?Shuffle:RouteIcon
+  })), [routes,vehicule.facteur])
 
   const current = options.find((o) => o.id === selected) ?? options[0]
   const station = useMemo(() => {
     let best: { s: (typeof STATIONS)[number]; d: number } | null = null
+    if (!current) return null
     for (const s of STATIONS) {
       const d = distanceToPathKm(s.position, current.path)
       if (!best || d < best.d) best = { s, d }
     }
     return best
-  }, [current.path])
+  }, [current])
 
   return (
     <main className="flex min-h-dvh flex-col pb-32">
@@ -91,14 +98,14 @@ export function ItineraireView() {
 
         <div className="relative h-56 overflow-hidden rounded-3xl shadow-soft">
           <SilaMap
-            center={current.path[1]}
-            fitTo={current.path}
+            center={current?.path[0] ?? PLACES[to]}
+            fitTo={current?.path}
             user={PLACES[from]}
             markers={[{ position: PLACES[to], label: to }, ...(station ? [{ position: station.s.position, label: station.s.name, kind: 'station' as const }] : [])]}
-            lines={options
+            lines={current ? options
               .filter((o) => o.id !== current.id)
               .map((o) => ({ path: o.path, etat: o.etat, weight: 3 }))
-              .concat([{ path: current.path, etat: current.etat, weight: 7 }])}
+              .concat([{ path: current.path, etat: current.etat, weight: 7 }]) : []}
           />
         </div>
 
@@ -120,17 +127,18 @@ export function ItineraireView() {
               </button>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">{vehicule.note}</p>
+          <p className="text-xs text-muted-foreground">{vehicule.note} · Durée indicative, sans mesure de trafic en temps réel.</p>
         </fieldset>
 
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 flex w-full items-center justify-between text-lg font-bold">
             Itinéraires proposés
-            <DemoBadge label="Estimation démo" />
+            <DemoBadge label="Durée estimée" />
           </legend>
+          {!current && <p role="status" className="rounded-2xl bg-card p-4 text-sm">{erreurRoute || 'Calcul routier en cours…'}</p>}
           {options.map((o) => {
             const Icon = o.icon
-            const active = o.id === current.id
+            const active = o.id === current?.id
             return (
               <label
                 key={o.id}
@@ -146,7 +154,7 @@ export function ItineraireView() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 font-semibold">
                     {o.label}
-                    {o.id === 'malin' && <Sparkles className="size-4 text-gold" aria-label="Recommandé" />}
+                    
                   </span>
                   <span className="block truncate text-sm text-muted-foreground">
                     Via {o.via} · {o.distance.toLocaleString('fr-FR')} km
@@ -154,20 +162,20 @@ export function ItineraireView() {
                 </span>
                 <span className="flex flex-col items-end gap-1">
                   <span className="text-lg font-bold tabular-nums">{o.duree} min</span>
-                  <EtatDot etat={o.etat} />
+
                 </span>
               </label>
             )
           })}
         </fieldset>
 
-        <section className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-soft">
+        {current && <section className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-soft">
           <h2 className="font-bold">Détails du trajet</h2>
           <div className="flex items-center gap-3 text-sm">
             <Clock className="size-4 text-muted-foreground" aria-hidden />
             Arrivée estimée vers {new Date(Date.now() + current.duree * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
           </div>
-          <TrafficBadge etat={current.etat} />
+          <p className="text-xs text-muted-foreground">Le trait vert indique le trajet proposé, pas un trafic mesuré.</p>
           {station && (
             <Link href={`/services/stations/${station.s.id}`} className="flex flex-col gap-2 rounded-2xl bg-accent p-3 text-accent-foreground">
               <span className="flex items-center gap-3">
@@ -186,12 +194,9 @@ export function ItineraireView() {
               </span>
             </Link>
           )}
-        </section>
+        </section>}
 
-        <PrimaryButton type="button">
-          <Navigation className="size-5" aria-hidden />
-          Démarrer
-        </PrimaryButton>
+        {current && <Link href={`/services/itineraire?lat=${PLACES[to][0]}&lng=${PLACES[to][1]}&nom=${encodeURIComponent(to)}`} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary font-semibold text-primary-foreground"><Navigation className="size-5" aria-hidden /> Démarrer depuis ma position GPS</Link>}
       </div>
     </main>
   )

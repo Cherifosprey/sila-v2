@@ -19,7 +19,7 @@ const TABS = [
   },
 ]
 
-const HIDDEN = ['/onboarding', '/design-system', '/admin', '/portail', '/total', '/agent']
+const HIDDEN = ['/services/itineraire', '/onboarding', '/design-system', '/admin', '/portail', '/total', '/agent']
 
 export function BottomNav() {
   const pathname = usePathname()

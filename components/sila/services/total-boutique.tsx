@@ -1,14 +1,15 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import { Car, ChevronRight, Coffee, Droplets, Flame, Fuel, Sparkles } from 'lucide-react'
 import { PhotoHero } from '@/components/sila/services/service-parts'
 import { TotalEnergiesMark } from '@/components/sila/services/total-mark'
 
 const RAYONS = [
-  { icon: Droplets, name: 'Lubrifiants Quartz', desc: 'Huiles moteur et vidange', tone: 'text-primary' },
-  { icon: Coffee, name: 'Café & snacks', desc: 'Boissons, en-cas, épicerie', tone: 'text-modere' },
-  { icon: Flame, name: 'Gaz domestique', desc: 'Bouteilles et recharges', tone: 'text-dense' },
-  { icon: Car, name: 'Accessoires auto', desc: 'Essuie-glaces, ampoules, liquides', tone: 'text-fluide' },
-  { icon: Sparkles, name: 'Lavage', desc: 'Extérieur et intérieur', tone: 'text-primary' },
+  { icon: Droplets, name: 'Lubrifiants Quartz', desc: 'Huiles moteur et vidange', image: '/images/pieces.webp', tone: 'text-primary' },
+  { icon: Coffee, name: 'Café & snacks', desc: 'Boissons, en-cas, épicerie', image: '/images/station.webp', tone: 'text-modere' },
+  { icon: Flame, name: 'Gaz domestique', desc: 'Bouteilles et recharges', image: '/images/total-station.jpg', tone: 'text-dense' },
+  { icon: Car, name: 'Accessoires auto', desc: 'Essuie-glaces, ampoules, liquides', image: '/images/pieces.webp', tone: 'text-fluide' },
+  { icon: Sparkles, name: 'Lavage', desc: 'Extérieur et intérieur', image: '/images/vehicule-corolla.webp', tone: 'text-primary' },
 ]
 
 export function TotalBoutiqueView() {
@@ -24,26 +25,28 @@ export function TotalBoutiqueView() {
       <section aria-labelledby="rayons" className="flex flex-col gap-3 px-4">
         <h2 id="rayons" className="text-lg font-bold">Rayons</h2>
         <ul className="grid grid-cols-2 gap-3">
-          {RAYONS.map(({ icon: Icon, name, desc, tone }, i) => (
+          {RAYONS.map(({ icon: Icon, name, desc, image, tone }, i) => (
             <li
               key={name}
               className={`rise flex flex-col overflow-hidden rounded-3xl bg-card shadow-soft ${i === RAYONS.length - 1 ? 'col-span-2' : ''}`}
               style={{ animationDelay: `${i * 30}ms` }}
             >
               <span
-                className={`flex w-full items-center justify-center bg-accent ${i === RAYONS.length - 1 ? 'aspect-[2/1]' : 'aspect-[4/3]'}`}
+                className={`relative flex w-full items-center justify-center overflow-hidden bg-accent ${i === RAYONS.length - 1 ? 'aspect-[2/1]' : 'aspect-[4/3]'}`}
                 aria-hidden
               >
-                <Icon className={`size-10 ${tone}`} />
+                <Image src={image} alt="" fill sizes="(max-width: 448px) 50vw, 224px" className="object-cover" />
+                <span className="absolute bottom-2 left-2 rounded-xl bg-card/90 p-2"><Icon className={`size-6 ${tone}`} /></span>
               </span>
               <span className="flex flex-col gap-0.5 p-4 pt-3">
                 <span className="font-bold leading-tight">{name}</span>
                 <span className="text-sm leading-snug text-muted-foreground">{desc}</span>
+                <span className="text-xs text-muted-foreground">Prix et disponibilité à confirmer en station.</span>
               </span>
             </li>
           ))}
         </ul>
-        <p className="text-sm leading-relaxed text-muted-foreground">L’offre peut varier selon la station.</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">L’offre peut varier selon la station. Visuels d’illustration, non photographies contractuelles de produits.</p>
       </section>
 
       <Link

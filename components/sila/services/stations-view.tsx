@@ -62,6 +62,7 @@ export function StationsView() {
         </div>
       </PhotoHero>
 
+      <Link href="/services/annuaire?categorie=Stations-service" className="mx-4 rounded-2xl bg-accent p-4 font-semibold text-accent-foreground">Toutes les stations géolocalisées du répertoire →</Link>
       <h2 className="flex items-center gap-2 px-4 text-lg font-bold">
         <Fuel className="size-5 text-primary" aria-hidden />
         Stations Total
@@ -129,7 +130,7 @@ export function StationsView() {
               <Link href={`/services/stations/${s.id}`} className="flex min-h-12 items-center justify-center gap-1 rounded-2xl bg-accent text-sm font-semibold text-accent-foreground">
                 Voir les détails <ChevronRight className="size-4" aria-hidden />
               </Link>
-              <Link href={`/traffic/itineraire?from=Kipé&to=${s.quartier}`} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground">
+              <Link href={`/services/itineraire?lat=${s.position[0]}&lng=${s.position[1]}&nom=${encodeURIComponent(s.name)}&retour=/services/stations`} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground">
                 <Navigation className="size-4" aria-hidden /> Y aller
               </Link>
             </div>

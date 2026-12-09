@@ -34,7 +34,7 @@ export default async function LieuDetail({ params }: { params: Promise<{ id: str
           <PlaceMap position={l.position} label={l.name} kind="lieu" />
         </div>
       </DetailSheet>
-      <StickyActions mapsTo={`/traffic/itineraire?from=Kipé&to=Kaloum`} />
+      <StickyActions mapsTo={`/services/itineraire?lat=${l.position[0]}&lng=${l.position[1]}&nom=${encodeURIComponent(l.name)}`} />
     </main>
   )
 }

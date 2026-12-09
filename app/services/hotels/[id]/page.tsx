@@ -46,7 +46,7 @@ export default async function HotelDetail({ params }: { params: Promise<{ id: st
         </div>
         <PendingNote>Tarifs, disponibilités et réservation seront affichés dès que l’établissement aura validé sa fiche.</PendingNote>
       </DetailSheet>
-      <StickyActions phone="+224 6XX XX XX XX" mapsTo={`/traffic/itineraire?from=Kipé&to=${h.quartier}`} />
+      <StickyActions mapsTo={`/services/itineraire?lat=${h.position[0]}&lng=${h.position[1]}&nom=${encodeURIComponent(h.name)}`} />
     </main>
   )
 }

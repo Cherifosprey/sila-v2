@@ -4,18 +4,28 @@ import { useState } from 'react'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { Droplet, Fuel, Send, Wallet } from 'lucide-react'
 import { DemoBadge } from '@/components/sila/primitives'
-import { SavingsCard } from '@/components/sila/stats/savings-card'
+import { useSila } from '@/components/sila/sila-provider'
+import { estimerLitres, profilConsommation, type Carburant } from '@/lib/sila-consommation'
 
 const PRIX_LITRE_GNF = 12_000
-const CONSO_L_100KM = 8
 
 const gnf = new Intl.NumberFormat('fr-FR')
 
-export function FuelAnalysis({ data, periodeLabel }: { data: { x: string; km: number }[]; periodeLabel: string }) {
+export function FuelAnalysis({ data, periodeLabel }: { data: { x: string; km: number; minutes?: number }[]; periodeLabel: string }) {
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'error'>('idle')
+  const { vehicules, activeVehiculeId } = useSila()
+  const actif = vehicules.find(v => v.id === activeVehiculeId)
+  const [saisie, setSaisie] = useState<Record<string,{ carburant: Carburant; moteur: string; conso: string }>>({})
+  const key = actif?.id ?? ''
+  const profil = saisie[key] ?? { carburant: 'inconnu' as Carburant, moteur: '', conso: '' }
+  const modifier = (patch: Partial<typeof profil>) => setSaisie(old => ({...old,[key]: {...profil,...patch}}))
+  const estimation = profilConsommation(actif)
+  const consoSaisie = Number(profil.conso)
+  const CONSO_L_100KM = profil.carburant === 'electrique' || !actif ? 0 : consoSaisie > 0 && consoSaisie <= 100 ? consoSaisie : (estimation ?? 0) * (profil.carburant === 'diesel' ? 0.85 : profil.carburant === 'hybride' ? 0.75 : 1)
+  const calculPossible = !!actif && profil.carburant !== 'electrique' && CONSO_L_100KM > 0
 
   const rows = data.map((d) => {
-    const litres = (d.km * CONSO_L_100KM) / 100
+    const litres = estimerLitres(d.km, d.minutes ?? 0, CONSO_L_100KM)
     return { x: d.x, litres, gnf: Math.round(litres * PRIX_LITRE_GNF) }
   })
   const totalKm = data.reduce((s, d) => s + d.km, 0)
@@ -53,14 +63,32 @@ export function FuelAnalysis({ data, periodeLabel }: { data: { x: string; km: nu
         <span className="rounded-lg bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Ultime</span>
       </div>
 
-      <SavingsCard />
+      <div className="rounded-3xl bg-card p-4 shadow-soft flex flex-col gap-3">
+        <p className="font-semibold">{actif ? [actif.marque, actif.modele, actif.annee].join(' ') : 'Aucun véhicule actif'}</p>
+        {actif ? <>
+          <label className="text-sm">Carburant
+            <select value={profil.carburant} onChange={e=>modifier({carburant:e.target.value as Carburant})} className="mt-1 block w-full rounded-xl border bg-background p-2">
+              <option value="inconnu">Non renseigné</option><option value="essence">Essence</option><option value="diesel">Diesel</option><option value="hybride">Hybride</option><option value="electrique">Électrique</option>
+            </select>
+          </label>
+          <label className="text-sm">Motorisation (facultatif)
+            <input value={profil.moteur} onChange={e=>modifier({moteur:e.target.value})} placeholder="Ex. 1.6 L" className="mt-1 block w-full rounded-xl border bg-background p-2" />
+          </label>
+          {profil.carburant !== 'electrique' && <label className="text-sm">Consommation personnelle L/100 km (facultatif)
+            <input type="number" min="0.1" max="100" step="0.1" value={profil.conso} onChange={e=>modifier({conso:e.target.value})} placeholder={String(estimation ?? '')} className="mt-1 block w-full rounded-xl border bg-background p-2"/>
+          </label>}
+          <p className="text-xs text-muted-foreground">Hypothèses indicatives, non données constructeur. Les réglages de cette analyse sont temporaires. Les ralentissements sont estimés à partir de la vitesse moyenne GPS.</p>
+        </> : <p className="text-sm text-muted-foreground">Ajoutez un véhicule dans votre profil pour calculer une estimation.</p>}
+        {profil.carburant === 'electrique' && <p className="text-sm">La consommation électrique en kWh n’est pas encore disponible.</p>}
+      </div>
+      <p className="text-xs text-muted-foreground">Économies de carburant : non calculables sans trajet de référence comparable. Aucun gain fictif n’est attribué à votre compte.</p>
 
       <div className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-soft">
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-sm text-muted-foreground">Dépense carburant · {periodeLabel}</p>
             <p className="font-display text-3xl font-bold tabular-nums">
-              {gnf.format(totalGnf)} <span className="text-base font-semibold">GNF</span>
+              {calculPossible ? gnf.format(totalGnf) : '—'} <span className="text-base font-semibold">GNF</span>
             </p>
           </div>
           <DemoBadge label="Estimation" />
@@ -88,12 +116,12 @@ export function FuelAnalysis({ data, periodeLabel }: { data: { x: string; km: nu
       <ul className="grid grid-cols-3 gap-2">
         <Mini icon={<Droplet className="size-4" aria-hidden />} label="Litres" value={gnf.format(Math.round(totalLitres))} />
         <Mini icon={<Wallet className="size-4" aria-hidden />} label="GNF / km" value={gnf.format(coutKm)} />
-        <Mini icon={<Fuel className="size-4" aria-hidden />} label="L / 100 km" value={String(CONSO_L_100KM)} />
+        <Mini icon={<Fuel className="size-4" aria-hidden />} label="L / 100 km" value={calculPossible ? CONSO_L_100KM.toFixed(1) : "—"} />
       </ul>
 
       <button
         type="button"
-        onClick={envoyer}
+        onClick={envoyer} disabled={!calculPossible}
         className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-4 font-semibold text-primary-foreground shadow-lift active:scale-[0.98]"
       >
         <Send className="size-5" aria-hidden />
