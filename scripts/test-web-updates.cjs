@@ -7,6 +7,22 @@ const root = path.resolve(__dirname,'..')
 const resolve = Module._resolveFilename
 Module._resolveFilename = function(id,...args){return resolve.call(this,id.startsWith('@/')?path.join(root,id.slice(2)):id,...args)}
 require.extensions['.ts'] = function(mod,filename){mod._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,filename)}
+const {destinationApresInscription,ouvrirPaiementUltime}=require('../lib/sila-inscription-paiement.ts')
+assert.equal(destinationApresInscription('standard'),'/')
+assert.equal(destinationApresInscription('ultime'),'/abonnements/paiement')
+assert.equal(destinationApresInscription('standard','Transport Test'),'/flotte/pro/inscription')
+;(async()=>{
+  let calls=0
+  const url=await ouvrirPaiementUltime(async (path,init)=>{
+    calls++;assert.equal(path,'/api/paiements/initier');assert.equal(init.method,'POST');assert.deepEqual(JSON.parse(init.body),{offre:'ultime'})
+    return {ok:true,json:async()=>({montant:50000,url:'https://checkout.example.test/pay'})}
+  })
+  assert.equal(calls,1);assert.equal(url,'https://checkout.example.test/pay')
+  await assert.rejects(()=>ouvrirPaiementUltime(async()=>({ok:false,json:async()=>({erreur:'API indisponible'})})),/API indisponible/)
+  await assert.rejects(()=>ouvrirPaiementUltime(async()=>({ok:true,json:async()=>({montant:1,url:'https://checkout.example.test/pay'})})),/montant/)
+  await assert.rejects(()=>ouvrirPaiementUltime(async()=>({ok:true,json:async()=>({montant:50000,url:'javascript:alert(1)'})})),/non sécurisée/)
+  console.log('OK — inscription Standard, Ultime (paiement direct), Flotte Pro et échecs checkout simulés')
+})().catch(e=>{console.error(e);process.exitCode=1})
 const { REPERTOIRE_CLIENT } = require('../lib/etablissements-repertoire.ts')
 assert.equal(REPERTOIRE_CLIENT.length,129)
 assert.equal(new Set(REPERTOIRE_CLIENT.map(e=>e.id)).size,129)

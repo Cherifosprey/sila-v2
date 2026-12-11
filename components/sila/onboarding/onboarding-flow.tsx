@@ -7,6 +7,7 @@ import { ArrowLeft, Bike, Car, Check, Crown, Fuel, MapPin, Navigation, Route, Sh
 import { cn } from '@/lib/utils'
 import { OffreChooser } from '@/components/sila/abonnement/offre-chooser'
 import { marquesPour } from '@/lib/sila-marques'
+import { destinationApresInscription } from '@/lib/sila-inscription-paiement'
 import { PAYS, type PlanId, type Vehicule } from '@/lib/sila-data'
 import { PrimaryButton, SilaLogo } from '@/components/sila/primitives'
 import { useSila, type Profil } from '@/components/sila/sila-provider'
@@ -67,6 +68,9 @@ export function OnboardingFlow() {
   const [modele, setModele] = useState('')
   const [annee, setAnnee] = useState('')
   const [plan, setPlan] = useState<PlanId>('standard')
+  const finalisation = useRef(false)
+  const [enregistrement, setEnregistrement] = useState(false)
+  const [audience, setAudience] = useState<'perso' | 'entreprise'>('perso')
 
   useEffect(() => {
     if (step !== 'splash') return
@@ -121,6 +125,10 @@ export function OnboardingFlow() {
   }
 
   const finish = async (entreprise?: string) => {
+    if (finalisation.current) return
+    finalisation.current = true
+    setEnregistrement(true)
+    setErreur('')
     const vehicules: Vehicule[] =
       marque && modele
         ? [{ id: `v-${Date.now()}`, categorie, marque, modele, annee: Number(annee) || new Date().getFullYear(), usage: 'Personnelle', image: categorie === 'Automobile' ? '/images/vehicule-corolla.webp' : undefined }]
@@ -128,16 +136,13 @@ export function OnboardingFlow() {
     const profil: Profil = { prenom: prenom.trim(), nom: nom.trim(), telephone, pays: pays.name, ville: pays.villes[0] }
     const ok = await completeOnboarding({ profil, plan, vehicules, entreprise: entreprise?.trim() || null })
     if (!ok) {
+      finalisation.current = false
+      setEnregistrement(false)
       setErreur('Enregistrement impossible. Réessayez.')
       return
     }
-    // Flotte Pro : parcours professionnel complet (dossier + paiement Chap Chap Pay).
-    if (entreprise) {
-      router.replace('/flotte/pro/inscription')
-      return
-    }
-    // Offre payante personnelle : le règlement se fait sur la page Abonnements.
-    router.replace(plan !== 'standard' ? '/abonnements' : '/')
+    // Standard ouvre l'accueil ; Ultime ouvre directement son paiement ; Pro conserve le dossier obligatoire.
+    router.replace(destinationApresInscription(plan, entreprise))
   }
 
   if (step === 'splash') {
@@ -215,7 +220,7 @@ export function OnboardingFlow() {
     <main className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-background">
       <header className="pt-safe flex flex-col gap-4 px-5 pt-4">
         <div className="flex items-center gap-3">
-          <button type="button" onClick={back} aria-label="Retour" className="flex size-11 items-center justify-center rounded-full bg-destructive text-primary-foreground shadow-soft transition active:scale-95 active:brightness-90">
+          <button type="button" onClick={back} disabled={enregistrement} aria-label="Retour" className="flex size-11 items-center justify-center rounded-full bg-destructive text-primary-foreground shadow-soft transition active:scale-95 active:brightness-90">
             <ArrowLeft className="size-6" strokeWidth={2.5} />
           </button>
           <div
@@ -418,7 +423,10 @@ export function OnboardingFlow() {
               entreprise={null}
               onActiverPro={(nom) => finish(nom)}
               proLabel="Activer Flotte Pro et continuer"
+              onAudienceChange={setAudience}
+              disabled={enregistrement}
             />
+            {erreur && <p role="alert" className="text-sm font-medium text-destructive">{erreur}</p>}
           </>
         )}
       </div>
@@ -472,7 +480,11 @@ export function OnboardingFlow() {
             <SkipButton onClick={() => go('abonnement')}>Plus tard</SkipButton>
           </>
         )}
-        {step === 'abonnement' && <PrimaryButton onClick={() => finish()}>Accéder à mon tableau de bord</PrimaryButton>}
+        {step === 'abonnement' && audience === 'perso' && (
+          <PrimaryButton disabled={enregistrement} onClick={() => finish()}>
+            {enregistrement ? 'Enregistrement…' : plan === 'ultime' ? 'Continuer vers le paiement' : 'Accéder à mon tableau de bord'}
+          </PrimaryButton>
+        )}
       </footer>
     </main>
   )

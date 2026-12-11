@@ -139,7 +139,8 @@ export function ProInscription() {
     setErreur('')
     setEnvoi(true)
     try {
-      await enregistrer()
+      if (!(await enregistrer())) return
+      setEnvoi(true)
       const r = await fetch('/api/paiements/initier', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
