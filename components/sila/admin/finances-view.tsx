@@ -182,7 +182,7 @@ export function FinancesView({ transactions, series }: { transactions: Transacti
       </section>
 
       <Card className="mt-6">
-        <SectionTitle title="Transactions" hint="Paiements Chap Chap Pay, vérifiés côté serveur" />
+        <SectionTitle title="Transactions" hint="Paiements vérifiés côté serveur" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <SearchField value={q} onChange={(v) => { setQ(v); setVisible(12) }} placeholder="Client ou référence" />
           <SelectField label="Statut" value={statut} onChange={(v) => { setStatut(v); setVisible(12) }} options={[{ value: 'tous', label: 'Tous les statuts' }, ...Object.entries(STATUT).map(([v, s]) => ({ value: v, label: s.label }))]} />
@@ -213,7 +213,7 @@ export function FinancesView({ transactions, series }: { transactions: Transacti
                         <span className="block text-xs text-muted-foreground">
                           {t.id} · {OFFRE_LABEL[t.offre]}
                         </span>
-                        {t.referenceCcp && <span className="block truncate text-[11px] text-muted-foreground/70">Chap Chap Pay : {t.referenceCcp}</span>}
+                        {t.referenceCcp && <span className="block truncate text-[11px] text-muted-foreground/70">Référence prestataire : {t.referenceCcp}</span>}
                       </Td>
                       <Td className="tabular-nums">{formatGnf(t.montant)}</Td>
                       <Td className="hidden md:table-cell">{t.mode}</Td>

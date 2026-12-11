@@ -182,7 +182,7 @@ export function AbonnementsView() {
       )}
 
       <p className="px-4 text-center text-xs text-muted-foreground">
-        Paiement sécurisé par Chap Chap Pay (Orange Money, MTN MoMo et autres moyens disponibles sur votre compte).
+        Paiement sécurisé via le prestataire sélectionné par SILA. Les moyens disponibles sont affichés lors du paiement.
       </p>
 
       {paiement && <PaiementSheet paiement={paiement} onFermer={() => setPaiement(null)} />}

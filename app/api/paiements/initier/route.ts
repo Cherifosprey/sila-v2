@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server'
 import type { OffreId } from '@/lib/admin-data'
 import { identifiantSession } from '@/lib/server/auth'
 import { chapchapConfigure } from '@/lib/server/chapchap'
+import { gnakryConfigure } from '@/lib/server/gnakrypay'
 import { journaliser } from '@/lib/server/integrations'
-import { creerPaiement, montantOffre, originePublique } from '@/lib/server/paiements'
+import { creerPaiement, montantOffre, originePublique, prestatairePaiement } from '@/lib/server/paiements'
 
 // Ouvre une tentative de paiement pour une offre payante.
 // Le montant est calculé ici, côté serveur : le client ne l'envoie jamais.
@@ -19,7 +20,8 @@ export async function POST(req: Request) {
   if (!montant) {
     return NextResponse.json({ erreur: 'Cette offre ne se règle pas en ligne.' }, { status: 400 })
   }
-  if (!chapchapConfigure()) {
+  const prestataire = prestatairePaiement()
+  if (!(prestataire === 'gnakrypay' ? gnakryConfigure() : chapchapConfigure())) {
     return NextResponse.json({ erreur: 'Le paiement mobile est momentanément indisponible.' }, { status: 503 })
   }
 
@@ -31,12 +33,12 @@ export async function POST(req: Request) {
     const detail = erreur instanceof Error ? erreur.message : 'Erreur inconnue'
     console.error('[paiements] création impossible', detail)
     // Cause technique conservée pour les administrateurs (journal des intégrations).
-    await journaliser('chapchap', 'erreur', 'erreur', `Paiement ${offre} impossible : ${detail}`, {
+    await journaliser(prestataire, 'erreur', 'erreur', `Paiement ${offre} impossible : ${detail}`, {
       offre,
       utilisateur: id,
     })
     return NextResponse.json(
-      { erreur: 'Le paiement n’a pas pu être ouvert. Réessayez.', detail: detail.slice(0, 300) },
+      { erreur: 'Le paiement n’a pas pu être ouvert. Réessayez.' },
       { status: 502 },
     )
   }

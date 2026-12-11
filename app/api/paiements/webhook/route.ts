@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { estGnakry } from '@/lib/gnakrypay-protocole'
 import { cleApiValide, signatureValide } from '@/lib/server/chapchap'
 import { journaliser } from '@/lib/server/integrations'
 import { appliquerStatut, paiementParOperation, paiementParReference } from '@/lib/server/paiements'
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     (payload.operation_id ? await paiementParOperation(payload.operation_id) : null)
 
   // Opération inconnue : on répond 200 pour ne pas provoquer de renvois inutiles.
-  if (!paiement) {
+  if (!paiement || estGnakry(paiement.reference_interne)) {
     await journaliser('chapchap', 'webhook', 'info', 'Webhook reçu pour une opération inconnue.', {
       order_id: payload.order_id ?? null,
       operation_id: payload.operation_id ?? null,
