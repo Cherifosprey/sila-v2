@@ -34,12 +34,16 @@ export function OffreChooser({
   entreprise,
   onActiverPro,
   proLabel = 'Activer Flotte Pro',
+  onAudienceChange,
+  disabled = false,
 }: {
   plan: PlanId
   onSelectPlan: (id: PlanId) => void
   entreprise: string | null
   onActiverPro: (nom: string) => void
   proLabel?: string
+  onAudienceChange?: (audience: Audience) => void
+  disabled?: boolean
 }) {
   const [audience, setAudience] = useState<Audience>(entreprise ? 'entreprise' : 'perso')
   const [ouvert, setOuvert] = useState<BusinessOfferId | null>(entreprise ? 'pro' : null)
@@ -48,10 +52,10 @@ export function OffreChooser({
   const perso = audience === 'perso'
 
   return (
-    <div className="flex flex-col gap-4">
+    <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-4 disabled:opacity-70">
       <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Pour qui est l’abonnement ?">
-        <AudienceBlock active={perso} onClick={() => setAudience('perso')} icon={User} title="Pour moi-même" text="Standard, Ultime" />
-        <AudienceBlock active={!perso} onClick={() => setAudience('entreprise')} icon={Building2} title="Pour mon entreprise" text="Pro, Data" />
+        <AudienceBlock active={perso} onClick={() => { setAudience('perso'); onAudienceChange?.('perso') }} icon={User} title="Pour moi-même" text="Standard, Ultime" />
+        <AudienceBlock active={!perso} onClick={() => { setAudience('entreprise'); onAudienceChange?.('entreprise') }} icon={Building2} title="Pour mon entreprise" text="Pro, Data" />
       </div>
 
       <section
@@ -167,7 +171,7 @@ export function OffreChooser({
           )}
         </>
       )}
-    </div>
+    </fieldset>
   )
 }
 
