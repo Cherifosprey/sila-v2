@@ -45,6 +45,7 @@ async function roleDeLaSession(valeur: string | undefined) {
 // Les webhooks signés restent joignables : leur authenticité est vérifiée par signature.
 const RECETTE_EXEMPTIONS = [
   '/api/paiements/webhook',
+  '/api/paiements/gnakrypay/webhook',
 ]
 
 function recetteActive() {

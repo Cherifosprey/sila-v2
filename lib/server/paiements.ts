@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto'
 import { OFFRE_LABEL, OFFRE_PRIX_GNF, type OffreId } from '@/lib/admin-data'
 import { creerOperation, lireOperation, urlHttps, type OperationChapchap } from './chapchap'
 import { pool } from './db'
+import { creerCheckoutGnakry, gnakryConfigure } from './gnakrypay'
+import { estGnakry, PREFIX_GNAKRY } from '@/lib/gnakrypay-protocole'
 import { journaliser, modeIntegration } from './integrations'
 
 // Cycle de vie d'un paiement d'abonnement Chap Chap Pay.
@@ -81,9 +83,11 @@ export function originePublique(req: Request) {
   return `${protocole}://${hote}`.replace(/\/+$/, '')
 }
 
-function nouvelleReference() {
+export function prestatairePaiement() { return process.env.PAYMENT_PROVIDER === 'gnakrypay' ? 'gnakrypay' as const : 'chapchap' as const }
+
+function nouvelleReference(gnakry = false) {
   // 4 à 64 caractères alphanumériques, « - » et « _ » (contrainte Chap Chap Pay).
-  return `SILA-${Date.now().toString(36).toUpperCase()}-${randomBytes(4).toString('hex').toUpperCase()}`
+  return `${gnakry ? PREFIX_GNAKRY : 'SILA-'}${Date.now().toString(36).toUpperCase()}-${randomBytes(4).toString('hex').toUpperCase()}`
 }
 
 /** Crée la ligne de paiement puis l'opération Chap Chap Pay. */
@@ -91,8 +95,10 @@ export async function creerPaiement(utilisateurId: string, offre: OffreId, appUr
   const montant = montantOffre(offre)
   if (!montant) throw new Error('Offre sans paiement')
 
-  const reference = nouvelleReference()
-  const environnement = await modeIntegration('chapchap')
+  const gnakry = prestatairePaiement() === 'gnakrypay'
+  if (gnakry && !gnakryConfigure()) throw Error('GnakryPay : configuration de test non validée.')
+  const reference = nouvelleReference(gnakry)
+  const environnement = gnakry ? 'test' : await modeIntegration('chapchap')
 
   // Aucun paiement réel : la production reste bloquée côté serveur tant que
   // l'exploitant n'a pas explicitement autorisé ce mode.
@@ -110,7 +116,7 @@ export async function creerPaiement(utilisateurId: string, offre: OffreId, appUr
   try {
     const racine = appUrl.replace(/\/+$/, '')
     const callbackUrl = urlHttps(`${racine}/api/paiements/webhook`)
-    if (!callbackUrl) {
+    if (!gnakry && !callbackUrl) {
       // Sans URL publique HTTPS, Chap Chap Pay refuse l'opération (400).
       // On ouvre quand même le paiement : le statut reste vérifiable côté serveur.
       await journaliser(
@@ -121,18 +127,18 @@ export async function creerPaiement(utilisateurId: string, offre: OffreId, appUr
         { offre, reference },
       )
     }
-    const operation = await creerOperation({
+    const operation = await (gnakry ? creerCheckoutGnakry({montant,reference,description: `Abonnement SILA ${OFFRE_LABEL[offre]} — ${DUREE_ABONNEMENT_JOURS} jours`,returnUrl: `${racine}/abonnements`}) : creerOperation({
       montant,
       reference,
       description: `Abonnement SILA ${OFFRE_LABEL[offre]} — ${DUREE_ABONNEMENT_JOURS} jours`,
       callbackUrl: callbackUrl ?? '',
       returnUrl: `${racine}/abonnements`,
-    })
+    }))
 
     await pool.query(
       `UPDATE paiements
        SET reference_ccp = $2, url_paiement = $3, moyens = $4, statut = 'en_cours', maj_le = now()
-       WHERE id = $1`,
+       WHERE id = $1 AND statut = 'en_attente'`,
       [id, operation.operation_id, operation.payment_url, JSON.stringify(operation.payment_methods ?? [])],
     )
 
@@ -142,10 +148,11 @@ export async function creerPaiement(utilisateurId: string, offre: OffreId, appUr
       montant,
       url: operation.payment_url,
       moyens: operation.payment_methods ?? [],
+      prestataire: gnakry ? 'gnakrypay' : 'chapchap',
     }
   } catch (erreur) {
     await pool.query(
-      `UPDATE paiements SET statut = 'erreur', derniere_erreur = $2, maj_le = now() WHERE id = $1`,
+      `UPDATE paiements SET statut = 'erreur', derniere_erreur = $2, maj_le = now() WHERE id = $1 AND statut <> 'reussi'`,
       [id, erreur instanceof Error ? erreur.message.slice(0, 500) : 'Erreur inconnue'],
     )
     throw erreur
@@ -250,7 +257,7 @@ export async function appliquerStatut(
     `UPDATE paiements
      SET statut = $2, moyen_paiement = COALESCE($3, moyen_paiement),
          reference_ccp = COALESCE($4, reference_ccp), maj_le = now()
-     WHERE id = $1`,
+     WHERE id = $1 AND statut NOT IN ('reussi','echoue','annule','expire','erreur')`,
     [paiement.id, statut, infos.moyen ?? null, infos.referenceCcp ?? null],
   )
   return { ok: true as const, active: false, deja: false }
@@ -268,6 +275,8 @@ export async function paiementParOperation(operationId: string) {
 
 /** Vérification serveur d'un paiement resté en attente (retour du prestataire). */
 export async function verifierPaiement(paiement: Paiement) {
+  // GnakryPay: only a signed webhook confirms success; polling contract not yet verified.
+  if (estGnakry(paiement.reference_interne)) return paiement
   if (FINAUX.includes(paiement.statut) || !paiement.reference_ccp) return paiement
 
   const operation: OperationChapchap = await lireOperation(paiement.reference_ccp)

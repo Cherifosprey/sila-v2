@@ -19,6 +19,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ reference: maj.reference_interne, statut: maj.statut, actif: maj.statut === 'reussi' })
   } catch (erreur) {
     console.error('[paiements] vérification admin impossible', erreur instanceof Error ? erreur.message : erreur)
-    return NextResponse.json({ erreur: 'Chap Chap Pay est injoignable pour le moment.' }, { status: 502 })
+    return NextResponse.json({ erreur: 'Le prestataire de paiement est injoignable pour le moment.' }, { status: 502 })
   }
 }

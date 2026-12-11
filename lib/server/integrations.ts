@@ -39,7 +39,7 @@ export function oublierMode(prestataire: Prestataire) {
 }
 
 export async function journaliser(
-  prestataire: Prestataire,
+  prestataire: Prestataire | 'gnakrypay',
   type: 'test' | 'erreur' | 'mode' | 'webhook' | 'envoi' | 'verification',
   niveau: 'info' | 'succes' | 'erreur',
   message: string,

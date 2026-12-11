@@ -73,13 +73,13 @@ export function PaiementSheet({
           </fieldset>
         ) : (
           <p className="rounded-2xl bg-muted p-3 text-sm text-muted-foreground">
-            Les moyens de paiement s’afficheront sur la page sécurisée Chap Chap Pay.
+            Les moyens de paiement s’afficheront sur la page sécurisée du prestataire de paiement.
           </p>
         )}
 
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Vous serez redirigé vers la page sécurisée Chap Chap Pay. SILA ne demande jamais votre code PIN.
+          Vous serez redirigé vers la page sécurisée du prestataire de paiement. SILA ne demande jamais votre code PIN.
         </p>
 
         {/* Navigation directe vers le paiement, sans pop-up. */}
