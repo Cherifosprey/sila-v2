@@ -26,7 +26,7 @@ const SERVEUR = brut
 const DOMAINES = [new URL(SERVEUR).hostname]
 
 const config: CapacitorConfig = {
-  appId: 'gn.sila.app',
+  appId: process.env.SILA_MOBILE_APP_ID || 'gn.sila.app',
   appName: 'SILA',
   webDir: 'www',
   backgroundColor: '#0B0B0F',
