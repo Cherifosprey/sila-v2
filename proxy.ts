@@ -77,6 +77,7 @@ export async function proxy(request: NextRequest) {
   // Recette : rien n'est servi sans le mot de passe partagé, hors webhooks signés.
   if (
     recetteActive() &&
+    pathname !== '/legal/confidentialite' && pathname !== '/legal/confidentialite/' &&
     !RECETTE_EXEMPTIONS.some((chemin) => pathname.startsWith(chemin)) &&
     !accesRecetteValide(request.headers.get('authorization'))
   ) {
