@@ -1,0 +1,32 @@
+default_platform(:ios)
+
+platform :ios do
+  lane :prepare_local_distribution do
+    api = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: ENV.fetch("SILA_ASC_KEY_FILE"),
+      duration: 1200,
+      in_house: false
+    )
+    # Validate this bundle before requesting any signing asset.
+    bundle = Spaceship::ConnectAPI::BundleId.find(ENV.fetch("SILA_MOBILE_APP_ID"))
+    UI.user_error!("Bundle ID introuvable pour cette clé d'équipe") unless bundle
+    cert(
+      api_key: api, development: false, generate_apple_certs: true,
+      force: false, output_path: ENV.fetch("SILA_SIGNING_DIR"),
+      keychain_path: ENV.fetch("SILA_KEYCHAIN"),
+      keychain_password: ENV.fetch("SILA_KEYCHAIN_PASSWORD")
+    )
+    cert_id = lane_context[SharedValues::CERT_CERTIFICATE_ID]
+    UI.user_error!("Certificat de distribution non identifié") if cert_id.to_s.empty?
+    sigh(
+      api_key: api, app_identifier: ENV.fetch("SILA_MOBILE_APP_ID"),
+      cert_id: cert_id, output_path: ENV.fetch("SILA_SIGNING_DIR"),
+      filename: "SILA.mobileprovision", skip_install: true,
+      provisioning_name: "SILA App Store CI #{cert_id}",
+      ignore_profiles_with_different_name: true,
+      fail_on_name_taken: true, force: false
+    )
+  end
+end

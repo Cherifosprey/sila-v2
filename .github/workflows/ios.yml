@@ -1,4 +1,4 @@
-name: iOS — Archive et IPA (signature automatique Apple)
+name: iOS — Archive et IPA (signature locale Apple)
 
 on:
   workflow_dispatch:
@@ -17,6 +17,7 @@ on:
     paths:
       - '.github/workflows/ios.yml'
       - 'mobile/ios/**'
+      - 'mobile/fastlane/**'
       - 'mobile/capacitor.config.ts'
       - 'mobile/package*.json'
 
@@ -80,48 +81,112 @@ jobs:
         working-directory: mobile
         run: npx cap sync ios
 
-      - name: Archiver et exporter avec la signature automatique Apple
-        working-directory: mobile/ios/App
+      - name: Préparer la signature locale (certificat existant ou API Apple)
+        working-directory: mobile
         env:
           ASC_PRIVATE_KEY_P8: ${{ secrets.ASC_PRIVATE_KEY_P8 }}
+          IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_OPT_OUT_USAGE: "1"
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
-          trap 'rm -f "$KEY"' EXIT
-          printf '%s\n' "$ASC_PRIVATE_KEY_P8" > "$KEY"
-          openssl pkey -in "$KEY" -noout
+          export SILA_SIGNING_DIR="$RUNNER_TEMP/sila-signing"
+          export SILA_ASC_KEY_FILE="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          export SILA_KEYCHAIN="$RUNNER_TEMP/sila.keychain-db"
+          export SILA_KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$SILA_KEYCHAIN_PASSWORD"
+          mkdir -p "$SILA_SIGNING_DIR"
+          printf '%s\n' "$ASC_PRIVATE_KEY_P8" > "$SILA_ASC_KEY_FILE"
+          openssl pkey -in "$SILA_ASC_KEY_FILE" -noout
           unset ASC_PRIVATE_KEY_P8
-          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          security create-keychain -p "$SILA_KEYCHAIN_PASSWORD" "$SILA_KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$SILA_KEYCHAIN"
+          security unlock-keychain -p "$SILA_KEYCHAIN_PASSWORD" "$SILA_KEYCHAIN"
+          security list-keychains -d user -s "$SILA_KEYCHAIN"
+          security default-keychain -d user -s "$SILA_KEYCHAIN"
+          if [ -n "$IOS_CERTIFICATE_P12_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ]; then
+            printf '%s' "$IOS_CERTIFICATE_P12_BASE64" | base64 -D > "$SILA_SIGNING_DIR/distribution.p12"
+            printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -D > "$SILA_SIGNING_DIR/SILA.mobileprovision"
+            security import "$SILA_SIGNING_DIR/distribution.p12" -k "$SILA_KEYCHAIN" -P "$IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          elif [ -n "$IOS_CERTIFICATE_P12_BASE64" ] || [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ]; then
+            echo "::error::Secrets de signature locale incomplets"; exit 1
+          else
+            # Cert never revokes certificates; sigh uses a new certificate-specific profile.
+            # Preserve a newly created identity only in a public-key encrypted backup.
+            command -v fastlane >/dev/null || brew install fastlane
+            BACKUP_CERT="$PWD/fastlane/signing-backup-public.pem"
+            backup() {
+              rc=$?
+              trap - EXIT
+              if find "$SILA_SIGNING_DIR" -name '*.p12' -print -quit | grep -q .; then
+                tar -C "$SILA_SIGNING_DIR" -czf "$RUNNER_TEMP/sila-signing.tar.gz" .
+                openssl smime -encrypt -aes256 -binary -in "$RUNNER_TEMP/sila-signing.tar.gz" -outform DER -out "$RUNNER_TEMP/SILA-signing-backup.p7m" "$BACKUP_CERT" || rc=1
+                rm -f "$RUNNER_TEMP/sila-signing.tar.gz"
+              fi
+              rm -f "$SILA_ASC_KEY_FILE"
+              exit "$rc"
+            }
+            trap backup EXIT
+            fastlane ios prepare_local_distribution
+          fi
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$SILA_KEYCHAIN_PASSWORD" "$SILA_KEYCHAIN" >/dev/null
+          security find-identity -v -p codesigning "$SILA_KEYCHAIN"
+          security cms -D -i "$SILA_SIGNING_DIR/SILA.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          python3 - <<'PY'
+          import os, plistlib, pathlib
+          p = plistlib.load(open(os.path.join(os.environ['RUNNER_TEMP'],'profile.plist'),'rb'))
+          assert p['Entitlements']['application-identifier'] == os.environ['APPLE_TEAM_ID']+'.'+os.environ['SILA_MOBILE_APP_ID']
+          assert not p['Entitlements'].get('get-task-allow',False)
+          assert not p.get('ProvisionedDevices') and not p.get('ProvisionsAllDevices')
+          for d in ('Library/MobileDevice/Provisioning Profiles','Library/Developer/Xcode/UserData/Provisioning Profiles'):
+              path=pathlib.Path.home()/d
+              path.mkdir(parents=True,exist_ok=True)
+              (path/(p['UUID']+'.mobileprovision')).write_bytes((pathlib.Path(os.environ['SILA_SIGNING_DIR'])/'SILA.mobileprovision').read_bytes())
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write('SILA_PROFILE_UUID='+p['UUID']+'\n')
+          PY
+          rm -f "$SILA_ASC_KEY_FILE"
+
+      - name: Archiver et exporter avec le certificat local
+        working-directory: mobile/ios/App
+        shell: bash
+        run: |
+          set -euo pipefail
           xcodebuild -resolvePackageDependencies -project App.xcodeproj -scheme App
           xcodebuild archive \
-            -project App.xcodeproj \
-            -scheme App \
-            -configuration Release \
+            -project App.xcodeproj -scheme App -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/SILA.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             PRODUCT_BUNDLE_IDENTIFIER="$SILA_MOBILE_APP_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$SILA_PROFILE_UUID" \
             MARKETING_VERSION="$SILA_VERSION_NAME" \
-            CURRENT_PROJECT_VERSION="$SILA_VERSION_CODE" \
-            "${AUTH[@]}"
+            CURRENT_PROJECT_VERSION="$SILA_VERSION_CODE"
           python3 - <<'PY'
           import os, plistlib
-          opts = {'method':'app-store-connect', 'destination':'export', 'signingStyle':'automatic', 'teamID':os.environ['APPLE_TEAM_ID'], 'manageAppVersionAndBuildNumber':False, 'uploadSymbols':True}
+          opts = {'method':'app-store-connect','destination':'export','signingStyle':'manual','teamID':os.environ['APPLE_TEAM_ID'],'signingCertificate':'Apple Distribution','provisioningProfiles':{os.environ['SILA_MOBILE_APP_ID']:os.environ['SILA_PROFILE_UUID']},'manageAppVersionAndBuildNumber':False}
           with open(os.path.join(os.environ['RUNNER_TEMP'],'ExportOptions.plist'),'wb') as f:
               plistlib.dump(opts,f)
           PY
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/SILA.xcarchive" \
-            -exportPath "$RUNNER_TEMP/export" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            "${AUTH[@]}"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SILA.xcarchive" -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
           mkdir -p ../../dist
           rm -f ../../dist/SILA.ipa ../../dist/SILA.xcarchive.zip
           cp "$RUNNER_TEMP"/export/*.ipa ../../dist/SILA.ipa
           ditto -c -k --keepParent "$RUNNER_TEMP/SILA.xcarchive" ../../dist/SILA.xcarchive.zip
+
+      - name: Conserver uniquement la sauvegarde chiffrée des nouvelles clés
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sila-ios-signing-backup-encrypted
+          path: ${{ runner.temp }}/SILA-signing-backup.p7m
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Vérifier le bundle exporté
         working-directory: mobile
