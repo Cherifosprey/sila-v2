@@ -9,9 +9,22 @@ platform :ios do
       duration: 1200,
       in_house: false
     )
-    # Validate this bundle before requesting any signing asset.
-    bundle = Spaceship::ConnectAPI::BundleId.find(ENV.fetch("SILA_MOBILE_APP_ID"))
-    UI.user_error!("Bundle ID introuvable pour cette clé d'équipe") unless bundle
+    # First publication: register only the exact configured identifier if missing.
+    # No App Store listing, other identifier, or existing certificate is changed.
+    identifier = ENV.fetch("SILA_MOBILE_APP_ID")
+    team_id = ENV.fetch("APPLE_TEAM_ID")
+    bundle = Spaceship::ConnectAPI::BundleId.find(identifier)
+    unless bundle
+      UI.message("Enregistrement initial du Bundle ID #{identifier}")
+      bundle = Spaceship::ConnectAPI::BundleId.create(
+        name: "SILA Mobilite",
+        identifier: identifier,
+        platform: "UNIVERSAL",
+        seed_id: team_id
+      )
+    end
+    UI.user_error!("Bundle ID non confirmé après enregistrement") unless bundle && bundle.identifier == identifier
+    UI.success("Bundle ID confirmé : #{bundle.identifier}")
     cert(
       api_key: api, development: false, generate_apple_certs: true,
       force: false, output_path: ENV.fetch("SILA_SIGNING_DIR"),
