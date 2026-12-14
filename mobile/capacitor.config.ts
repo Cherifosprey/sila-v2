@@ -12,7 +12,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 // servent de coquille locale et de page hors ligne ; elles ne contiennent
 // aucune logique métier ni aucun secret.
 
-const brut = (process.env.SILA_MOBILE_URL || 'https://sila.gn').replace(/\/+$/, '')
+const brut = (process.env.SILA_MOBILE_URL || 'https://sila.afrikadema.com').replace(/\/+$/, '')
 const debug = process.env.SILA_MOBILE_DEBUG === '1'
 
 // En production, seules les origines HTTPS sont acceptées. Une adresse locale
@@ -23,7 +23,7 @@ if (!/^https:\/\//.test(brut) && !(debug && local)) {
 }
 
 const SERVEUR = brut
-const DOMAINES = ['sila.gn', '*.sila.gn']
+const DOMAINES = [new URL(SERVEUR).hostname]
 
 const config: CapacitorConfig = {
   appId: 'gn.sila.app',

@@ -15,10 +15,10 @@ on:
       version_code:
         description: "Numéro de build (entier croissant)"
         required: false
-        default: "1"
+        default: "2"
   push:
-    tags:
-      - "v*"
+    branches:
+      - mobile-store-build
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -29,16 +29,38 @@ jobs:
     name: Compilation iOS
     runs-on: macos-15
     permissions:
-      contents: write
+      contents: read
     environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environnement || 'production' }}
     env:
-      SILA_MOBILE_URL: ${{ (github.event_name == 'push' || inputs.environnement == 'production') && vars.SILA_PROD_URL || vars.SILA_TEST_URL }}
+      SILA_MOBILE_URL: https://sila.afrikadema.com
       SILA_VERSION_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.version_name || '1.0.0' }}
-      SILA_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.version_code || '1' }}
+      SILA_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.version_code || '2' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       PROVISIONING_PROFILE_SPECIFIER: ${{ secrets.IOS_PROVISIONING_PROFILE_NAME }}
     steps:
+      - name: Vérifier les secrets de distribution Apple
+        env:
+          IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        shell: bash
+        run: |
+          missing=0
+          for key in APPLE_TEAM_ID PROVISIONING_PROFILE_SPECIFIER IOS_CERTIFICATE_P12_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64; do
+            if [ -z "${!key}" ]; then echo "::error::$key manquant"; missing=1; fi
+          done
+          exit "$missing"
+
       - uses: actions/checkout@v4
+
+      - name: Sélectionner Xcode 26
+        shell: bash
+        run: |
+          XCODE=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then echo "::error::Xcode 26 indisponible"; exit 1; fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - uses: actions/setup-node@v4
         with:
@@ -66,8 +88,7 @@ jobs:
           IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
         run: |
           if [ -z "$IOS_CERTIFICATE_P12_BASE64" ]; then
-            echo "::warning::Certificat Apple absent : archive non signée impossible."
-            exit 0
+            echo "::error::Certificat Apple absent."; exit 1
           fi
           KEYCHAIN=$RUNNER_TEMP/sila.keychain-db
           KEYCHAIN_PASSWORD=$(openssl rand -hex 16)
@@ -97,14 +118,25 @@ jobs:
             -archivePath "$RUNNER_TEMP/SILA.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="$PROVISIONING_PROFILE_SPECIFIER" \
             MARKETING_VERSION="$SILA_VERSION_NAME" \
             CURRENT_PROJECT_VERSION="$SILA_VERSION_CODE" \
             -allowProvisioningUpdates
+          python3 - <<'PY'
+          import os, plistlib
+          with open('../ExportOptions.plist', 'rb') as f:
+              opts = plistlib.load(f)
+          opts['teamID'] = os.environ['APPLE_TEAM_ID']
+          opts['signingCertificate'] = 'Apple Distribution'
+          opts['provisioningProfiles'] = {'gn.sila.app': os.environ['PROVISIONING_PROFILE_SPECIFIER']}
+          with open(os.path.join(os.environ['RUNNER_TEMP'], 'ExportOptions.plist'), 'wb') as f:
+              plistlib.dump(opts, f)
+          PY
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/SILA.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
-            -exportOptionsPlist ../ExportOptions.plist \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -allowProvisioningUpdates
           mkdir -p ../../dist
           cp "$RUNNER_TEMP"/export/*.ipa ../../dist/SILA.ipa
@@ -120,14 +152,3 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Release GitHub privée (tags uniquement)
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "${GITHUB_REF_NAME}-ios" \
-            mobile/dist/SILA.ipa \
-            mobile/dist/SILA.xcarchive.zip \
-            --title "SILA ${GITHUB_REF_NAME} — iOS" \
-            --notes "Archive et IPA signées générées automatiquement." \
-            --draft

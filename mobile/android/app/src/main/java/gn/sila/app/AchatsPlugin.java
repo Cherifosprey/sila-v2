@@ -99,7 +99,8 @@ public class AchatsPlugin extends Plugin implements PurchasesUpdatedListener {
                 .build());
         QueryProductDetailsParams parametres = QueryProductDetailsParams.newBuilder().setProductList(liste).build();
 
-        facturation.queryProductDetailsAsync(parametres, (resultat, details) -> {
+        facturation.queryProductDetailsAsync(parametres, (resultat, reponseProduits) -> {
+            List<ProductDetails> details = reponseProduits == null ? null : reponseProduits.getProductDetailsList();
             if (resultat.getResponseCode() != BillingClient.BillingResponseCode.OK || details == null || details.isEmpty()) {
                 echouer("PRODUIT_INTROUVABLE");
                 return;
