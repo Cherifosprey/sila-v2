@@ -49,224 +49,110 @@ const EDITEUR: Bloc = {
 
 export const DOCUMENTS: DocumentLegal[] = [
   {
-    slug: 'confidentialite',
-    titre: 'Politique de confidentialité',
-    resume: 'Données collectées, finalités, durées et vos droits',
-    version: MISE_A_JOUR,
-    sections: [
-      {
-        titre: 'Responsable du traitement',
-        blocs: [
-          AVERTISSEMENT,
-          { type: 'p', text: 'Le responsable du traitement des données personnelles traitées via SILA est :' },
-          EDITEUR,
-          { type: 'p', text: `Contact pour la protection des données : ${CONTACT}.` },
-        ],
-      },
-      {
-        titre: 'Principe général',
-        blocs: [
-          {
-            type: 'p',
-            text: "SILA est conçue pour collecter le moins de données possible. Le trafic, les axes, les prévisions et l'annuaire des services s'utilisent sans transmettre de donnée personnelle à SILA. Les données de déplacement restent sur votre appareil.",
-          },
-        ],
-      },
-      {
-        titre: 'Votre profil et votre compte',
-        blocs: [
-          {
-            type: 'list',
-            items: [
-              'Lors de l’inscription, SILA vous demande votre pays, votre numéro de téléphone, votre nom et, si vous le souhaitez, votre véhicule.',
-              'À ce jour, ces informations sont enregistrées uniquement sur votre appareil (stockage local du navigateur). Elles ne sont pas envoyées aux serveurs de SILA.',
-              'La vérification du numéro par code SMS est en cours de mise en place : aucun SMS n’est encore envoyé et aucun prestataire SMS ne reçoit votre numéro.',
-              'Lorsque les comptes seront enregistrés sur nos serveurs, cette politique sera mise à jour avant l’activation, et vous en serez informé dans l’application.',
-            ],
-          },
-        ],
-      },
-      {
-        titre: 'Géolocalisation et « Je bouge »',
-        blocs: [
-          {
-            type: 'p',
-            text: "SILA utilise votre position dans deux cas, et toujours après l'autorisation de votre téléphone :",
-          },
-          {
-            type: 'list',
-            items: [
-              'Affichage de votre position sur la carte : la position est lue en direct pour centrer la carte et calculer les distances (stations, services). Elle n’est ni enregistrée ni envoyée.',
-              '« Je bouge » (offre Sila Ultime) : enregistrement de vos déplacements pour estimer la vitesse de circulation sur les axes suivis. Cette fonction demande en plus votre accord explicite dans SILA ; cet accord et son retrait sont horodatés sur votre appareil.',
-            ],
-          },
-          { type: 'p', text: 'Fonctionnement de « Je bouge » :' },
-          {
-            type: 'list',
-            items: [
-              'Données relevées : latitude, longitude, heure, précision estimée et vitesse lorsque le téléphone la fournit, au maximum un point toutes les 2 secondes.',
-              'La collecte ne fonctionne que lorsque SILA est ouverte à l’écran. SILA demande au téléphone de garder l’écran allumé pendant la collecte. Elle s’arrête dès que vous touchez « Arrêter », que vous fermez SILA ou que vous retirez l’autorisation.',
-              'Filtrage sur l’appareil : sont écartés les points trop imprécis (plus de 60 m), trop rapprochés, les sauts de plus de 400 m, les vitesses supérieures à 140 km/h et les points situés à plus de 45 m d’un axe suivi.',
-              'Rattachement : chaque point retenu est associé au tronçon le plus proche, afin de calculer une vitesse moyenne par tronçon.',
-              'Stockage : uniquement sur votre appareil. À ce jour, aucune donnée de déplacement n’est envoyée aux serveurs de SILA.',
-            ],
-          },
-          { type: 'p', text: 'À pied ou en véhicule :' },
-          {
-            type: 'list',
-            items: [
-              '« Je bouge » est destiné aux déplacements en véhicule (voiture, taxi, moto, bus).',
-              'SILA ne distingue pas encore automatiquement la marche du véhicule. Un trajet à pied le long d’un axe peut donc être enregistré et fausser l’estimation de vitesse de ce tronçon. Arrêtez « Je bouge » lorsque vous marchez.',
-              'Une détection automatique du mode de déplacement est prévue. Lorsqu’elle sera active, les trajets reconnus comme à pied seront écartés, et ce document sera mis à jour.',
-            ],
-          },
-          {
-            type: 'note',
-            text: "Lorsque les mesures seront partagées avec nos serveurs, seules les vitesses moyennes par tronçon seront transmises, sans votre trajet complet ni votre identité, et seulement après une nouvelle information dans l'application.",
-          },
-        ],
-      },
-      {
-        titre: 'Flotte : demandes de transport',
-        blocs: [
-          {
-            type: 'list',
-            items: [
-              'Lorsque vous adressez une demande de transport de marchandises, SILA enregistre sur ses serveurs : votre nom et votre numéro de téléphone, les lieux de départ et d’arrivée, la nature, la quantité et le poids de la marchandise, le type de véhicule souhaité, la date souhaitée, les tarifs proposés, les messages échangés et l’historique des statuts.',
-              'Votre demande et vos coordonnées sont transmises aux seuls transporteurs que vous avez sollicités, afin qu’ils puissent vous répondre.',
-              'Vos demandes sont reliées à votre appareil par un identifiant technique aléatoire (cookie sila_uid), sans compte.',
-              'Ces données ne sont ni vendues ni utilisées à des fins publicitaires.',
-            ],
-          },
-        ],
-      },
-      {
-        titre: 'Informations communautaires',
-        blocs: [
-          {
-            type: 'p',
-            text: "Lorsque vous publiez une information (accident, travaux, contrôle…), son contenu, sa localisation et son heure sont publiés de façon anonyme. Pour limiter les abus, SILA conserve une empreinte chiffrée d'un identifiant technique (cookie sila_aid), qui ne permet pas de vous identifier.",
-          },
-        ],
-      },
-      {
-        titre: 'Partenaires, stations et administrateurs',
-        blocs: [
-          {
-            type: 'list',
-            items: [
-              'Transporteurs (Flotte Pro) : nom de l’entreprise, logo, coordonnées professionnelles, véhicules publiés, zones desservies, abonnement, demandes reçues et échanges. Le profil et les véhicules publiés sont visibles par les utilisateurs de SILA ; les coordonnées ne sont communiquées qu’aux clients ayant adressé une demande.',
-              'Stations TotalEnergies : SILA affiche des informations sur les stations (nom, adresse, position, services, disponibilité des carburants, heure de mise à jour). Ce sont des informations sur des établissements, pas sur des personnes. Aucun nom ni numéro personnel de gérant ou d’employé n’est publié.',
-              'Administrateurs SILA : l’accès à l’espace d’administration est protégé par un identifiant et un mot de passe, réservés aux personnes habilitées. Les administrateurs n’utilisent les données qu’ils consultent que pour l’exploitation du service.',
-              'Chaque partenaire peut demander l’accès, la rectification ou la suppression des données qui le concernent, dans les mêmes conditions que les utilisateurs.',
-            ],
-          },
-        ],
-      },
-      {
-        titre: 'Finalités et bases légales',
-        blocs: [
-          {
-            type: 'table',
-            head: ['Finalité', 'Données', 'Base légale'],
-            rows: [
-              ['Estimation du trafic (« Je bouge »)', 'Position, vitesse (sur l’appareil)', 'Consentement'],
-              ['Mise en relation Flotte', 'Demande, coordonnées, échanges', 'Exécution du service demandé'],
-              ['Espace transporteur et abonnement Pro', 'Entreprise, véhicules, abonnement', 'Contrat'],
-              ['Prévention des abus', 'Identifiants techniques', 'Intérêt légitime'],
-              ['Mesure d’audience agrégée', 'Pages vues, sans identifiant', 'Intérêt légitime'],
-              ['Obligations comptables (après activation du paiement)', 'Pièces comptables', 'Obligation légale'],
-            ],
-          },
-        ],
-      },
-      {
-        titre: 'Durées de conservation',
-        blocs: [
-          {
-            type: 'table',
-            head: ['Données', 'Lieu', 'Durée'],
-            rows: [
-              ['Profil, trajets, mesures GPS, consentements', 'Votre appareil', 'Jusqu’à leur suppression par vous'],
-              ['Session en cours', 'Votre appareil', 'Jusqu’à la fermeture de l’onglet'],
-              ['Cookie sila_uid', 'Votre navigateur', '2 ans maximum'],
-              ['Cookie sila_aid', 'Votre navigateur', '1 an maximum'],
-              ['Demandes Flotte, espace transporteur', 'Serveur', 'Jusqu’à votre demande de suppression'],
-              ['Pièces comptables (après activation du paiement)', 'Serveur', 'Durée légale applicable, à confirmer'],
-            ],
-          },
-          {
-            type: 'note',
-            text: "SILA n'a pas encore mis en place de suppression automatique des données inactives sur ses serveurs. Une durée maximale de conservation sera fixée et appliquée techniquement ; d'ici là, vous pouvez demander la suppression à tout moment.",
-          },
-        ],
-      },
-      {
-        titre: 'Destinataires et hébergement',
-        blocs: [
-          {
-            type: 'list',
-            items: [
-              'Les personnes habilitées de SILA, dans la limite de leurs missions.',
-              'Les transporteurs Flotte, uniquement pour les demandes que vous leur adressez.',
-              'Vercel Inc. (États-Unis) : hébergement de l’application et mesure d’audience agrégée.',
-              'Base de données PostgreSQL : [[nom et pays de l’hébergeur de la base de données]].',
-            ],
-          },
-          {
-            type: 'p',
-            text: "Certaines données sont donc hébergées hors de Guinée. Les conditions d'encadrement de ces transferts au regard du droit guinéen sont en cours de vérification.",
-          },
-        ],
-      },
-      {
-        titre: 'Sécurité',
-        blocs: [
-          {
-            type: 'list',
-            items: [
-              'Connexions chiffrées (HTTPS).',
-              'Cookies techniques inaccessibles au code de la page (HttpOnly), signés ou hachés avec une clé secrète côté serveur.',
-              'Chaque demande Flotte n’est accessible qu’à son auteur et aux transporteurs sollicités.',
-              'Espace d’administration protégé par mot de passe.',
-              'En cas de violation de données, SILA informera les personnes concernées et l’autorité compétente dans les conditions prévues par la loi.',
-            ],
-          },
-        ],
-      },
-      {
-        titre: 'Vos droits',
-        blocs: [
-          {
-            type: 'p',
-            text: "Vous disposez d'un droit d'accès, de rectification, d'opposition et de suppression de vos données, ainsi que du droit de retirer votre consentement à tout moment.",
-          },
-          {
-            type: 'list',
-            items: [
-              'Sur l’appareil : Profil › Paramètres › Mes données permet d’exporter vos données et de les supprimer immédiatement.',
-              `Données sur nos serveurs : écrivez à ${CONTACT}.`,
-              'Réclamation : vous pouvez saisir l’autorité guinéenne compétente en matière de protection des données personnelles.',
-            ],
-          },
-        ],
-      },
-      {
-        titre: 'Cadre applicable',
-        blocs: [
-          {
-            type: 'p',
-            text: "SILA est exploitée en Guinée. Le texte principal identifié est la loi L/2016/037/AN relative à la cybersécurité et à la protection des données à caractère personnel. Son application exacte à SILA et les formalités éventuelles restent à confirmer par un juriste.",
-          },
-          {
-            type: 'p',
-            text: "Le cadre juridique de chaque autre pays sera ajouté à ce document avant le lancement de SILA dans ce pays.",
-          },
-          { type: 'note', text: 'SILA ne revendique à ce jour aucune certification ni conformité réglementaire attestée par un tiers.' },
-        ],
-      },
-    ],
-  },
+  "slug": "confidentialite",
+  "titre": "Politique de confidentialité",
+  "resume": "Données collectées, finalités, conservation et vos droits",
+  "version": "14 décembre 2026",
+  "sections": [
+    {
+      "titre": "Responsable du traitement",
+      "blocs": [
+        {
+          "type": "p",
+          "text": "SILA est une application de mobilité exploitée par SILA SARLU, à Conakry, en Guinée. Pour toute question concernant vos données personnelles ou pour exercer vos droits, écrivez à corporationsila@gmail.com."
+        }
+      ]
+    },
+    {
+      "titre": "Données et finalités",
+      "blocs": [
+        {
+          "type": "list",
+          "items": [
+            "Compte : nom, numéro de téléphone, pays, ville, commune, offre, dates d'inscription et de connexion. Ces données permettent de créer et gérer votre compte, authentifier votre accès et fournir les services souscrits. Les comptes sont enregistrés côté serveur.",
+            "Véhicules : catégorie, marque, modèle, année, couleur, immatriculation et usage, lorsque vous les renseignez. Ces informations servent aux fonctionnalités liées à vos véhicules.",
+            "Abonnements et paiements : offre, montant, statut, dates et références de transaction pour gérer les droits d'accès et la facturation.",
+            "Données techniques : cookies de session, identifiants techniques, événements et informations de connexion pour assurer le fonctionnement, la sécurité et la prévention des abus.",
+            "SILA INFOS : contenu des signalements, lieu, date, confirmations et signalements d'abus. Les publications sont visibles par la communauté sans affichage du nom de l'auteur.",
+            "Flotte : coordonnées, informations professionnelles, véhicules, demandes de transport, lieux de départ et d'arrivée, marchandises, tarifs et échanges, pour mettre en relation clients et transporteurs."
+          ]
+        }
+      ]
+    },
+    {
+      "titre": "Localisation et déplacements",
+      "blocs": [
+        {
+          "type": "p",
+          "text": "Avec votre autorisation, SILA accède à votre position pour afficher votre emplacement, calculer les distances et fournir des informations de mobilité. Lorsque vous activez « Je bouge », l'application peut relever la latitude, la longitude, l'heure, la précision et la vitesse, puis calculer des trajets et des mesures par tronçon. Ces informations sont stockées sur l'appareil par le module de collecte. Vous pouvez arrêter la collecte et retirer l'autorisation dans les réglages de votre appareil."
+        },
+        {
+          "type": "p",
+          "text": "Les mesures de circulation servent à produire des indications et statistiques de trafic. Les données de localisation précises ne sont pas destinées à être publiées avec votre identité."
+        }
+      ]
+    },
+    {
+      "titre": "Destinataires et prestataires",
+      "blocs": [
+        {
+          "type": "list",
+          "items": [
+            "Personnel habilité de SILA pour l'exploitation, l'assistance et la sécurité.",
+            "Sakitoo SMS pour la vérification du numéro de téléphone lorsque l'intégration SMS est active.",
+            "Chap Chap Pay pour le traitement des abonnements lorsque l'intégration de paiement est active ; les informations nécessaires à la transaction peuvent être transmises au prestataire.",
+            "Hébergeurs et prestataires techniques, notamment PostgreSQL/Neon pour la base de données selon la configuration, et Vercel Analytics pour la mesure d'audience lorsque ce service est actif.",
+            "Services cartographiques OpenStreetMap et fournisseurs de fonds de carte : les requêtes de carte peuvent transmettre des informations techniques, notamment l'adresse IP et les zones consultées.",
+            "Transporteurs sollicités : informations nécessaires au traitement des demandes de transport ; profils professionnels et véhicules publiés accessibles aux utilisateurs."
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Les prestataires peuvent traiter les données en dehors de la Guinée. Des informations peuvent également être communiquées aux autorités lorsque la loi l'exige."
+        }
+      ]
+    },
+    {
+      "titre": "Sécurité et conservation",
+      "blocs": [
+        {
+          "type": "p",
+          "text": "SILA utilise notamment des connexions HTTPS et des cookies de session signés et HttpOnly. Les accès aux espaces protégés font l'objet de contrôles d'autorisation."
+        },
+        {
+          "type": "p",
+          "text": "Les données du compte et les demandes de transport sont conservées pour la fourniture du service jusqu'à leur suppression, sous réserve des obligations légales. Aucune durée maximale automatique de conservation des comptes inactifs n'est confirmée. Les données de collecte locales sont limitées à 50 trajets, 500 mesures et 100 entrées de consentement, et peuvent être effacées depuis les paramètres. Les reçus de paiement, les mesures agrégées sans lien avec une personne et une empreinte technique de suppression peuvent être conservés après la suppression du compte selon les nécessités comptables, statistiques et de sécurité."
+        }
+      ]
+    },
+    {
+      "titre": "Vos droits et suppression",
+      "blocs": [
+        {
+          "type": "p",
+          "text": "Vous pouvez demander l'accès, la rectification ou la suppression de vos données, vous opposer à certains traitements ou retirer votre consentement. Dans Profil > Paramètres > Mes données, vous pouvez exporter et effacer les données locales. La suppression du compte serveur est distincte de l'effacement local."
+        },
+        {
+          "type": "p",
+          "text": "Pour supprimer votre compte, utilisez la fonction de suppression dans les paramètres de SILA ou la page publique https://sila.afrikadema.com/legal/suppression-compte. La procédure en ligne vérifie votre numéro par code SMS. Vous pouvez également contacter corporationsila@gmail.com."
+        },
+        {
+          "type": "p",
+          "text": "Vous pouvez adresser une réclamation à l'autorité guinéenne compétente en matière de protection des données personnelles."
+        }
+      ]
+    },
+    {
+      "titre": "Évolutions de cette politique",
+      "blocs": [
+        {
+          "type": "p",
+          "text": "Cette politique est actualisée lorsque les fonctionnalités ou les traitements de données évoluent. Pour toute question, contactez corporationsila@gmail.com."
+        }
+      ]
+    }
+  ]
+},
   {
     slug: 'cgu',
     titre: "Conditions générales d'utilisation",
